@@ -10,6 +10,7 @@ import {
 import { call_grok, call_gemini, call_together, call_ollama } from '../src/providers.js';
 import { ProxyClient } from '../src/proxy-client.js';
 import { check, REGISTRY } from '../src/tool-registry.js';
+import { isUrlOnHost } from "./url-match.js";
 
 const BASE = "https://api.example.test";
 const KEY = "ak_live_TESTKEYTESTKEY1234";
@@ -425,7 +426,7 @@ test("hosted verify requests set redirect: error", async () => {
         return json(200, { risk: "LOW", detection_id: DID });
     });
     await new ProxyClient("http://localhost:8098", 1.0, BASE, KEY).verify("p", "r", "m");
-    const hosted = calls.find((c) => c.url.startsWith(BASE))!;
+    const hosted = calls.find((c) => isUrlOnHost(c.url, "https:", new URL(BASE).hostname))!;
     assert.equal(hosted.init.redirect, "error");
 });
 
