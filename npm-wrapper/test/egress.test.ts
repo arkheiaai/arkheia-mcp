@@ -140,7 +140,7 @@ test("ARKHEIA_PROXY_URL equal to the hosted origin: the Ollama path sends nothin
     await withChild({}, async (client, requests) => {
         const v: any = await client.callTool({ name: "arkheia_verify", arguments: { prompt: "p", response: "r", model: "m" } });
         assert.equal(JSON.parse(v.content[0].text).source, "hosted");
-        assert.ok(requests().some((u) => isUrlOnHost(u, "https:", "hosted.example.test") && new URL(u).pathname === "/v1/detect"));
+        assert.ok(requests().some((u) => { const x = new URL(u); return x.origin === "https://hosted.example.test" && x.pathname === "/v1/detect" && x.search === ""; }), "exactly the hosted detect endpoint: origin (scheme, host, default port), path, no query");
     });
 });
 
