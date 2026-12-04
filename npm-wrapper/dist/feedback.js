@@ -32,62 +32,55 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Length in Unicode code points, which is how the service counts. */
 const cp = (s) => [...s].length;
 exports.cp = cp;
-// Limits are in Unicode code points, which is how the service counts. zod's own min/max count UTF-16
-// units, so a string of N supplementary-plane characters would be refused at N/2. This string type
-// keeps the min/max checks in its definition (so tools/list advertises the true bounds) but enforces
-// them in code points.
-class CodePointString extends zod_1.z.ZodString {
-    _parse(input) {
-        if (typeof input.data !== "string")
-            return super._parse(input);
-        const n = (0, exports.cp)(input.data);
-        for (const check of this._def.checks) {
-            if (check.kind === "regex" || check.kind === "email" || check.kind === "uuid") {
-                const re = check.kind === "email" ? EMAIL_PATTERN : check.kind === "uuid" ? UUID_PATTERN : check.regex;
-                if (!re.test(input.data)) {
-                    const ctx = this._getOrReturnCtx(input);
-                    zod_1.z.addIssueToContext(ctx, {
-                        code: zod_1.z.ZodIssueCode.invalid_string, validation: check.kind === "regex" ? "regex" : check.kind,
-                        message: check.kind === "email" ? "must be a valid email address" : check.kind === "uuid" ? "must be a UUID" : "has an invalid format",
-                    });
-                    return zod_1.z.INVALID;
-                }
-                continue;
-            }
-            if ((check.kind === "min" && n < check.value) || (check.kind === "max" && n > check.value)) {
-                const ctx = this._getOrReturnCtx(input);
-                zod_1.z.addIssueToContext(ctx, {
-                    code: check.kind === "min" ? zod_1.z.ZodIssueCode.too_small : zod_1.z.ZodIssueCode.too_big,
-                    [check.kind === "min" ? "minimum" : "maximum"]: check.value,
-                    type: "string", inclusive: true, exact: false,
-                    message: `must be ${check.kind === "min" ? "at least" : "at most"} ${check.value} characters`,
-                });
-                return zod_1.z.INVALID;
-            }
+const codePointString = (rules) => {
+    const meta = {};
+    if (rules.min > 0)
+        meta.minLength = rules.min;
+    if (rules.max !== undefined)
+        meta.maxLength = rules.max;
+    if (rules.email)
+        meta.format = "email";
+    if (rules.uuid)
+        meta.format = "uuid";
+    if (rules.pattern)
+        meta.pattern = rules.pattern.source;
+    return zod_1.z.string().superRefine((value, ctx) => {
+        const n = (0, exports.cp)(value);
+        if (rules.email && !EMAIL_PATTERN.test(value)) {
+            ctx.addIssue({ code: "custom", message: "must be a valid email address" });
+            return;
         }
-        return { status: "valid", value: input.data };
-    }
-}
-// extra: published and enforced format checks the schema language can express (email, single-line pattern).
-const bounded = (min, max, extra = []) => {
-    const checks = [];
-    if (min > 0)
-        checks.push({ kind: "min", value: min });
-    checks.push({ kind: "max", value: max }, ...extra);
-    return new CodePointString({ ...zod_1.z.string()._def, checks });
+        if (rules.uuid && !UUID_PATTERN.test(value)) {
+            ctx.addIssue({ code: "custom", message: "must be a UUID" });
+            return;
+        }
+        if (rules.pattern && !rules.pattern.test(value)) {
+            ctx.addIssue({ code: "custom", message: "has an invalid format" });
+            return;
+        }
+        if (rules.min > 0 && n < rules.min) {
+            ctx.addIssue({ code: "custom", message: `must be at least ${rules.min} characters` });
+            return;
+        }
+        if (rules.max !== undefined && n > rules.max) {
+            ctx.addIssue({ code: "custom", message: `must be at most ${rules.max} characters` });
+        }
+    }).meta(meta);
 };
+// extra: published and enforced format checks the schema language can express (email, single-line pattern).
+const bounded = (min, max, extra = {}) => codePointString({ min, max, ...extra });
 // Published as format: uuid; enforced with the same loose pattern the service accepts (zod's own uuid check demands a version nibble).
-const uuidString = () => new CodePointString({ ...zod_1.z.string()._def, checks: [{ kind: "uuid" }] });
+const uuidString = () => codePointString({ min: 0, uuid: true });
 exports.feedbackShape = {
     message: bounded(exports.MESSAGE_MIN, exports.MESSAGE_MAX).describe(`The feedback, ${exports.MESSAGE_MIN} to ${exports.MESSAGE_MAX} characters, and at least ${exports.MESSAGE_MIN} after leading and trailing spaces are removed. No secrets or API keys.`),
     kind: zod_1.z.enum(exports.FEEDBACK_KINDS).optional(),
-    email: bounded(0, exports.EMAIL_MAX, [{ kind: "email" }]).describe("Optional. A valid email address, used only to reply. Leave the field out if the user has not given one.").optional(),
+    email: bounded(0, exports.EMAIL_MAX, { email: true }).describe("Optional. A valid email address, used only to reply. Leave the field out if the user has not given one.").optional(),
     submission_id: uuidString().optional().describe("Optional. The submission_id returned by an earlier attempt, to retry the same submission with every original argument unchanged."),
 };
 exports.reportShape = {
     detection_id: zod_1.z.string().regex(ID_PATTERN),
     outcome: zod_1.z.enum(["wrong", "fine"]),
-    evidence: bounded(0, exports.EVIDENCE_MAX, [{ kind: "regex", regex: /^[^\r\n]*$/ }]).describe(`Optional. One line (no line breaks), at most ${exports.EVIDENCE_MAX} characters, saying how you know.`).optional(),
+    evidence: bounded(0, exports.EVIDENCE_MAX, { pattern: /^[^\r\n]*$/ }).describe(`Optional. One line (no line breaks), at most ${exports.EVIDENCE_MAX} characters, saying how you know.`).optional(),
     category: zod_1.z.enum(exports.REPORT_CATEGORIES).optional(),
     reporter_kind: zod_1.z.enum(["agent", "human"]).default("agent"),
 };
