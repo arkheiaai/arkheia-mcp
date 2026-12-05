@@ -7,6 +7,7 @@ import httpx
 from unittest.mock import AsyncMock, patch, MagicMock
 
 from mcp_server.proxy_client import ProxyClient, _unavailable
+from urllib.parse import urlsplit
 
 
 @pytest.fixture
@@ -282,6 +283,23 @@ class TestNeverRaises:
         assert "error" in result
 
 
+
+def _is_url_on_host(url, scheme, host):
+    """True when url parses, has this scheme, and its hostname is exactly host (no substring/prefix match)."""
+    try:
+        parts = urlsplit(url)
+        return parts.scheme == scheme and parts.hostname == host
+    except ValueError:
+        return False
+
+
+def test_is_url_on_host_rejects_lookalikes():
+    real = "arkheia-proxy-production.up.railway.app"
+    assert _is_url_on_host("https://" + real + "/v1/detect", "https", real)
+    for bad in ("https://evil-" + real + "/", "https://" + real + ".evil.net/", "https://evil.net/?x=" + real,
+                "http://" + real + "/", "https://user@evil.net/#" + real, "", real):
+        assert not _is_url_on_host(bad, "https", real), bad
+
 @pytest.mark.asyncio
 async def test_with_no_local_proxy_configured_verify_goes_straight_to_hosted():
     """The default (no ARKHEIA_PROXY_URL): never try a local address, go to the hosted API."""
@@ -294,7 +312,7 @@ async def test_with_no_local_proxy_configured_verify_goes_straight_to_hosted():
     with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=hosted) as post:
         result = await client.verify("prompt", "response", "claude-opus-5-5")
     urls = [call.args[0] if call.args else call.kwargs.get("url") for call in post.call_args_list]
-    assert urls and all(str(u).startswith("https://arkheia-proxy-production.up.railway.app") for u in urls)
+    assert urls and all(_is_url_on_host(str(u), "https", "arkheia-proxy-production.up.railway.app") for u in urls)
     # No affirmative assessment from the service: never LOW.
     assert result["risk_level"] == "NOT_ASSESSED" and result["assessed"] is False
     assert result["source"] == "hosted"

@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { isUrlOnHost } from "./url-match.js";
 
 // Real child process over stdio with the MCP SDK's own client. fetch is replaced by a preload,
 // so no network is used, and the key is a dummy.
@@ -97,12 +98,12 @@ test("run_ollama is local-only: local verifier down + hosted key set -> no hoste
         assert.ok(body.arkheia.error, "says it was not checked");
         assert.equal(body.arkheia.reportable, false);
         assert.match(body.arkheia.report_note, /No check was completed/);
-        const hosted = log().filter((u) => u.startsWith("https://hosted.example.test"));
+        const hosted = log().filter((u) => isUrlOnHost(u, "https:", "hosted.example.test"));
         assert.deepEqual(hosted, [], "no request reached the hosted origin");
         assert.ok(log().some((u) => u.startsWith("http://localhost:8098")), "the local verifier was tried");
         // contrast: the ordinary verify tool still falls back to hosted
         await client.callTool({ name: "arkheia_verify", arguments: { prompt: "p", response: "r", model: "m" } });
-        assert.ok(log().some((u) => u.startsWith("https://hosted.example.test/v1/detect")));
+        assert.ok(log().some((u) => isUrlOnHost(u, "https:", "hosted.example.test") && new URL(u).pathname === "/v1/detect"));
     });
 });
 
@@ -153,7 +154,7 @@ test("run_ollama with the local verifier down sends nothing to the hosted servic
         // the ordinary verify tool still falls back to hosted
         const v: any = await client.callTool({ name: "arkheia_verify", arguments: { prompt: "p", response: "r", model: "m" } });
         assert.equal(JSON.parse(v.content[0].text).source, "hosted");
-        assert.equal(log().filter((u) => u.startsWith("https://hosted.example.test")).length, 1, "only the ordinary verify reached the hosted origin");
+        assert.equal(log().filter((u) => isUrlOnHost(u, "https:", "hosted.example.test")).length, 1, "only the ordinary verify reached the hosted origin");
     });
 });
 

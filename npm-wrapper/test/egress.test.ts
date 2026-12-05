@@ -11,6 +11,7 @@ import { isArkheiaHostedOrigin, isLoopbackOrigin, computeEgress, applyEgress } f
 import { REGISTRY } from '../src/tool-registry.js';
 import { ProxyClient } from '../src/proxy-client.js';
 import { call_grok, call_gemini, call_together, call_ollama } from '../src/providers.js';
+import { isUrlOnHost } from "./url-match.js";
 
 test("isLoopbackOrigin: table", () => {
     for (const v of ["http://localhost:11434", "HTTP://LOCALHOST", "http://LocalHost:8098/x", "http://127.0.0.1:1", "http://127.1.2.3", "https://127.255.255.255:9", "http://[::1]:8098", "http://[0:0:0:0:0:0:0:1]/"]) {
@@ -139,7 +140,7 @@ test("ARKHEIA_PROXY_URL equal to the hosted origin: the Ollama path sends nothin
     await withChild({}, async (client, requests) => {
         const v: any = await client.callTool({ name: "arkheia_verify", arguments: { prompt: "p", response: "r", model: "m" } });
         assert.equal(JSON.parse(v.content[0].text).source, "hosted");
-        assert.ok(requests().includes("https://hosted.example.test/v1/detect"));
+        assert.ok(requests().some((u) => { const x = new URL(u); return x.origin === "https://hosted.example.test" && x.pathname === "/v1/detect" && x.search === ""; }), "exactly the hosted detect endpoint: origin (scheme, host, default port), path, no query");
     });
 });
 
@@ -158,7 +159,7 @@ test("isArkheiaHostedOrigin: table", () => {
 test("Ollama and verifier addresses that are the hosted service: zero requests to it; remote Ollama host still works; ordinary verify still hosted", async () => {
     const builtin = "https://arkheia-proxy-production.up.railway.app";
     const custom = "https://hosted.example.test";
-    const isHosted = (u: string) => u.startsWith(builtin) || u.startsWith(custom);
+    const isHosted = (u: string) => isUrlOnHost(u, "https:", new URL(builtin).hostname) || isUrlOnHost(u, "https:", new URL(custom).hostname);
     // Ollama address = built-in hosted origin, then = the custom hosted URL: no model call, no verification
     for (const addr of [builtin, "HTTPS://Arkheia-Proxy-Production.Up.Railway.App:443", custom, custom + "/"]) {
         await withChild({ OLLAMA_BASE_URL: addr }, async (client, requests) => {
@@ -186,7 +187,7 @@ test("Ollama and verifier addresses that are the hosted service: zero requests t
     });
     await withChild({ OLLAMA_BASE_URL: "http://gpu.lan:11434" }, async (client, requests) => {
         await client.callTool({ name: "run_ollama", arguments: { prompt: "p", model: "m" } });
-        assert.ok(requests().includes("http://gpu.lan:11434/api/generate"), "the distinct remote host was attempted");
+        assert.ok(requests().some((u) => isUrlOnHost(u, "http:", "gpu.lan", "11434") && new URL(u).pathname === "/api/generate"), "the distinct remote host was attempted");
         assert.deepEqual(requests().filter(isHosted), []);
     });
     await withChild({}, async (client, requests) => {
