@@ -16,4 +16,6 @@ Say what you are doing, in the work as it happens, using these phrases:
 
 Close the loop. After you investigate, call arkheia_report with the detection_id, outcome "wrong" (the model's reply was wrong) or "fine", and one line of evidence saying how you know. Leave out keys, prompts and personal data. Also report a reply that later turns out wrong (a test fails, a file or function does not exist) even if Arkheia did not flag it. You are grading the model's reply, never Arkheia's score.
 
+If you are a sub-agent, list every MEDIUM, HIGH or not-checked alert you saw (detection_id, what you checked, outcome) in your final report. If you hand work to sub-agents, ask them for this, and call arkheia_alerts before you build on their results.
+
 Arkheia is in early development and its accuracy is still improving.
