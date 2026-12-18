@@ -15,7 +15,7 @@
  * Environment variables:
  *   ARKHEIA_API_KEY     — API key for hosted detection (required)
  *   ARKHEIA_PROXY_URL   — Local proxy URL (optional, for enterprise)
- *   ARKHEIA_HOSTED_URL  — Hosted API URL (default: https://arkheia-proxy-production.up.railway.app)
+ *   ARKHEIA_HOSTED_URL  — Hosted API URL (default: https://api.arkheia.ai)
  */
 
 const { spawn, execSync } = require("child_process");
@@ -222,7 +222,7 @@ function main() {
   if (!process.env.ARKHEIA_API_KEY) {
     process.stderr.write(
       "[arkheia] Warning: ARKHEIA_API_KEY not set.\n" +
-        "Get a free API key at https://arkheia.ai/mcp\n" +
+        "Get a free API key at https://app.arkheia.ai/signup\n" +
         "Then set: export ARKHEIA_API_KEY=ak_live_...\n\n"
     );
   }

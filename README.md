@@ -4,7 +4,7 @@ Screens model responses for signs of fabrication.
 
 Coverage and accuracy vary by model and are improving. Every result says whether it could be assessed: a result we could not assess comes back `NOT_ASSESSED` with a reason, and is never shown as a clean LOW.
 
-Free: 50,000 checks a month during the launch period. No credit card.
+Free for now, with a fair-use monthly allowance. No credit card.
 
 ## Install
 
@@ -20,15 +20,7 @@ You'll need:
 
 ## Get an API Key
 
-```bash
-curl -X POST https://arkheia-proxy-production.up.railway.app/v1/provision \
-  -H "Content-Type: application/json" \
-  -d '{"email": "you@example.com"}'
-```
-
-Save the key. You won't see it again.
-
-New keys need email confirmation: we email a link to the address you gave. The key works once you open the link and press Confirm; a request that is not confirmed within 24 hours is deleted, and you can ask again.
+Get a free key at https://app.arkheia.ai/signup. New keys need email confirmation: we email a link to the address you gave, and the key works once you open the link and press Confirm.
 
 ## Add to Your Agent
 
@@ -158,10 +150,14 @@ If your model isn't listed, [open an issue](https://github.com/arkheiaai/arkheia
 If you have a workflow where you need to call the detection API directly (CI/CD pipelines, custom orchestrators, batch processing), the REST endpoint is available:
 
 ```
-POST https://arkheia-proxy-production.up.railway.app/v1/detect
+POST https://api.arkheia.ai/v1/detect
 ```
 
 The MCP tools send the same thing as a direct call: the prompt, the response and the model name, with your key in a header. Each response carries `assessed`, and `not_assessed_reason` when it could not be scored. If you're building a custom integration, [open an issue](https://github.com/arkheiaai/arkheia-mcp/issues).
+
+## DeepSeek V4.1 Flash (coding)
+
+DeepSeek V4.1 Flash (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) is checked for coding work through `run_together`. Pass the model above with `mode: "code"`; it uses your `TOGETHER_API_KEY` and `ARKHEIA_API_KEY`. This is early development and accuracy is still improving. A reply that could not be checked comes back `NOT_ASSESSED`, never as LOW.
 
 ## MCP Tools
 
@@ -176,7 +172,7 @@ The MCP tools send the same thing as a direct call: the prompt, the response and
 
 ## Price
 
-Free during the launch period: 50,000 checks a month, no credit card. Paid plans will be announced before the free period ends.
+Free for now, with a fair-use monthly allowance and no credit card. See https://arkheia.ai/fair-use/. Paid plans will be announced before the free period ends.
 
 ## Feedback
 

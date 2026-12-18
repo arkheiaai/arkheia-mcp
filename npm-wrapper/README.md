@@ -4,7 +4,7 @@ Screens model responses for signs of fabrication.
 
 Coverage and accuracy vary by model and are improving. Every result says whether it could be assessed: a result we could not assess comes back `NOT_ASSESSED` with a reason, and is never shown as a clean LOW.
 
-Free: 50,000 checks a month during the launch period. No credit card.
+Free for now, with a fair-use monthly allowance. No credit card.
 
 ## Prerequisites
 
@@ -21,15 +21,7 @@ The npm package is a Node program and needs no Python.
 npm install -g @arkheia/mcp-server
 ```
 
-Get a free API key at [arkheia.ai/mcp/account](https://arkheia.ai/mcp/account), or via the CLI:
-
-```bash
-curl -X POST https://arkheia-proxy-production.up.railway.app/v1/provision \
-  -H "Content-Type: application/json" \
-  -d '{"email": "you@example.com"}'
-```
-
-New keys need email confirmation: we email a link to the address you gave. The key works once you open the link and press Confirm; a request that is not confirmed within 24 hours is deleted, and you can ask again. Until you confirm, the key is refused.
+Get a free key at https://app.arkheia.ai/signup. New keys need email confirmation: we email a link to the address you gave, and the key works once you open the link and press Confirm.
 
 Then set your key:
 
@@ -174,7 +166,7 @@ Coverage varies by model. If a result says `NOT_ASSESSED`, verify it yourself. I
 
 ## Price
 
-Free during the launch period: 50,000 checks a month, no credit card. Paid plans will be announced before the free period ends.
+Free for now, with a fair-use monthly allowance and no credit card. See https://arkheia.ai/fair-use/. Paid plans will be announced before the free period ends.
 
 ## Where API keys are stored
 
@@ -209,12 +201,12 @@ See the [GitHub repo](https://github.com/arkheiaai/arkheia-mcp) for:
 
 ## Feedback
 
-- **GitHub Issues:** https://github.com/arkheiaai/arkheia-mcp/issues
+Use the `arkheia_report` tool, [GitHub issues](https://github.com/arkheiaai/arkheia-mcp/issues) or the [contact page](https://arkheia.ai/contact/). Every message is read.
 
-Every message is read by the founder.
+Legal: [Privacy](https://arkheia.ai/privacy/) · [Terms](https://arkheia.ai/terms/) · [Fair use](https://arkheia.ai/fair-use/)
 
 ## Links
 
 - Website: https://arkheia.ai
-- MCP Account: https://arkheia.ai/mcp/account
+- Sign up: https://app.arkheia.ai/signup
 - GitHub: https://github.com/arkheiaai/arkheia-mcp

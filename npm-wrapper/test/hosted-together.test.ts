@@ -143,3 +143,50 @@ test("other models still go direct to Together", async () => {
     assert.equal(seen.length, 1);
     assert.equal(seen[0].url, "https://api.together.xyz/v1/chat/completions");
 });
+
+test("a non-https hosted URL is refused before any request: neither key is sent", async () => {
+    await withEnv(async () => {
+        const seen: Seen[] = [];
+        stub(seen, 200, completion({ arkheia: GOOD_BLOCK }));
+        for (const bad of ["http://api.arkheia.ai", "ftp://api.arkheia.ai", "http://hosted.example.test", "garbage", ""]) {
+            const r = await run_together_hosted("p", MODEL, "code", bad, ARK);
+            assert.equal(r.arkheia.assessed, false, bad);
+            assert.equal(r.arkheia.risk_level, "NOT_ASSESSED", bad);
+            assert.equal(r.response, "");
+            assert.doesNotMatch(JSON.stringify(r), new RegExp(ARK + "|" + TOG));
+        }
+        assert.equal(seen.length, 0, "no fetch call");
+    });
+});
+
+test("http is allowed only for loopback hosts", async () => {
+    await withEnv(async () => {
+        for (const ok of ["http://localhost:8099", "http://127.0.0.1:8099", "http://[::1]:8099"]) {
+            const seen: Seen[] = [];
+            stub(seen, 200, completion({ arkheia: GOOD_BLOCK }));
+            const r = await run_together_hosted("p", MODEL, "code", ok, ARK);
+            assert.equal(seen.length, 1, ok);
+            assert.equal(r.arkheia.risk_level, "LOW", ok);
+        }
+    });
+});
+
+test("a block stamped for a different model fails closed", async () => {
+    await withEnv(async () => {
+        const seen: Seen[] = [];
+        stub(seen, 200, completion({ arkheia: { ...GOOD_BLOCK, model: "some-other/Model" } }));
+        const r = await run_together_hosted("p", MODEL, "code", HOSTED, ARK);
+        assert.equal(r.arkheia.assessed, false);
+        assert.equal(r.arkheia.risk_level, "NOT_ASSESSED");
+    });
+});
+
+test("a hosted result carries no confidence key", async () => {
+    await withEnv(async () => {
+        const seen: Seen[] = [];
+        stub(seen, 200, completion({ arkheia: { ...GOOD_BLOCK, confidence: 0.93 } }));
+        const r = await run_together_hosted("p", MODEL, "code", HOSTED, ARK);
+        assert.equal(r.arkheia.risk_level, "LOW");
+        assert.equal("confidence" in r.arkheia, false);
+    });
+});

@@ -1,7 +1,7 @@
 import { REGISTRY } from './tool-registry.js';
 
 // The built-in hosted API address (the same one ProxyClient defaults to).
-export const HOSTED_API_URL = "https://arkheia-proxy-production.up.railway.app";
+export const HOSTED_API_URL = "https://api.arkheia.ai";
 export const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 export const DEFAULT_VERIFIER_URL = "http://localhost:8098";
 
@@ -15,6 +15,15 @@ export function isLoopbackOrigin(value: string | undefined | null): boolean {
     if (h === "localhost" || h === "[::1]") return true;
     const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
     return !!m && m[1] === "127" && m.slice(2).every((o) => Number(o) <= 255);
+}
+
+/** True for an https address, or an http address only on a loopback host: the keys are never sent in clear. */
+export function isSecureHostedUrl(value: string | undefined | null): boolean {
+    let u: URL;
+    try { u = new URL(value || ""); } catch { return false; }
+    const h = u.hostname.toLowerCase();
+    const loopback = h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+    return u.protocol === "https:" || (u.protocol === "http:" && loopback);
 }
 
 /** The origin only (host and port), never userinfo, path or query. */

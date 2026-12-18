@@ -1,6 +1,6 @@
 import * as crypto from 'crypto';
 import { assessmentFromDetector, applyAssessment, finishFromOpenAICompatible, notAssessed, safeMeta } from './assessment.js';
-import { describeTransportError } from './egress.js';
+import { describeTransportError, isSecureHostedUrl } from './egress.js';
 import { modelNameError } from './providers.js';
 import { withReportability } from './feedback.js';
 
@@ -46,7 +46,10 @@ export async function run_together_hosted(
     const togetherKey = process.env.TOGETHER_API_KEY;
     if (!togetherKey) return failed(model, prompt, "TOGETHER_API_KEY not set", "not_checked_no_together_key");
     if (!arkheiaKey) {
-        return failed(model, prompt, "ARKHEIA_API_KEY not set: this model is checked through the Arkheia hosted service, which needs your Arkheia key (free at https://arkheia.ai/mcp).", "not_checked_no_arkheia_key");
+        return failed(model, prompt, "ARKHEIA_API_KEY not set: this model is checked through the Arkheia hosted service, which needs your Arkheia key (free at https://app.arkheia.ai/signup).", "not_checked_no_arkheia_key");
+    }
+    if (!isSecureHostedUrl(hostedUrl)) {
+        return failed(model, prompt, "The configured Arkheia URL is not https, so neither key was sent.", "not_checked_insecure_hosted_url");
     }
 
     const headers: Record<string, string> = {
@@ -100,7 +103,7 @@ export async function run_together_hosted(
         } else if (finishFromOpenAICompatible(data) !== "complete") {
             arkheia = { ...notAssessed("incomplete_response"), error: "not_checked_reply_did_not_finish_normally" };
         } else {
-            arkheia = applyAssessment({ ...safeMeta(block), source: "hosted" }, assessmentFromDetector(block, "risk"));
+            arkheia = applyAssessment({ ...safeMeta(block), source: "hosted" }, assessmentFromDetector(block, "risk", model));
         }
         // No public surface carries a confidence number; the hosted proxy sends none.
         delete (arkheia as any).confidence;
