@@ -25,7 +25,7 @@ console.log(`
   [arkheia] @arkheia/mcp-server v${version} installed. Nothing on your machine was changed.
 
   To finish setup:
-    1. Get a free API key at https://arkheia.ai/mcp/account and set ARKHEIA_API_KEY in your environment
+    1. Get a free API key at https://app.arkheia.ai/signup and set ARKHEIA_API_KEY in your environment
        (or in your MCP client's configuration for this server).
     2. Optional: add the detection protocol to your agent's instructions yourself, by copying
        ${path.join(__dirname, "..", "CLAUDE_MD_TEMPLATE.md")}

@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
+import { isSecureHostedUrl } from './egress.js';
 
 // ---------------------------------------------------------------------------
 // Customer feedback and reports.
@@ -269,11 +270,7 @@ export class FeedbackClient {
         if (!this.api_key) {
             return refused(what, "ARKHEIA_API_KEY is not set.", false);
         }
-        let scheme = "";
-        let host = "";
-        try { const u = new URL(this.hosted_url); scheme = u.protocol; host = u.hostname; } catch { /* below */ }
-        const loopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-        if (scheme !== "https:" && !(scheme === "http:" && loopback)) {
+        if (!isSecureHostedUrl(this.hosted_url)) {
             return refused(what, "the configured Arkheia URL is not https, and the key is never sent in clear.", false);
         }
         return undefined;

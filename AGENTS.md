@@ -11,16 +11,7 @@ This guide covers the **Python** MCP server in this repository, which has nine t
 
 ## Step 1: Get an API Key
 
-Option A — Automatic (recommended):
-```bash
-curl -X POST https://arkheia-proxy-production.up.railway.app/v1/provision \
-  -H "Content-Type: application/json" \
-  -d '{"email": "you@example.com"}'
-```
-This returns a key. Save it. A new key works once the email address is confirmed: open the link we email you and press Confirm (an unconfirmed request is deleted after 24 hours).
-
-Option B — Manual:
-Visit https://arkheia.ai and sign up. Your key will be emailed.
+Get a free key at https://app.arkheia.ai/signup. A new key works once the email address is confirmed: open the link we email you and press Confirm.
 
 ## Step 2: Configure Claude Desktop
 
@@ -115,14 +106,14 @@ You should see a detection result with `risk_level: HIGH`.
 |----------|----------|---------|-------------|
 | `ARKHEIA_API_KEY` | Yes | — | Your API key (`ak_live_...`). Get one free at Step 1. |
 | `ARKHEIA_PROXY_URL` | No | (unset) | Only if you run your own Arkheia proxy; otherwise verification goes to the hosted API. |
-| `ARKHEIA_HOSTED_URL` | No | Railway production URL | Hosted detection API. |
+| `ARKHEIA_HOSTED_URL` | No | https://api.arkheia.ai | Hosted detection API. |
 | `XAI_API_KEY` | No | — | Required for `run_grok` tool. |
 | `GOOGLE_API_KEY` | No | — | Required for `run_gemini` tool. |
 | `TOGETHER_API_KEY` | No | — | Required for `run_together` tool. |
 
 ## Free Tier
 
-50,000 checks a month during the launch period. No credit card required.
+Free for now, with a fair-use monthly allowance (https://arkheia.ai/fair-use/). No credit card required.
 
 ## Troubleshooting
 
@@ -137,14 +128,14 @@ Install Python from https://python.org. On Windows, check "Add to PATH" during i
 **"Missing API key" or UNKNOWN results**
 Set `ARKHEIA_API_KEY` in the env block of your config. Verify your key works:
 ```bash
-curl -X POST https://arkheia-proxy-production.up.railway.app/v1/detect \
+curl -X POST https://api.arkheia.ai/v1/detect \
   -H "X-Arkheia-Key: <YOUR_KEY_HERE>" \
   -H "Content-Type: application/json" \
   -d '{"model":"gpt-4o","response":"test"}'
 ```
 
 **Quota exceeded (429)**
-The free allowance is 50,000 checks a month during the launch period.
+The free fair-use monthly allowance is used up; it resets next month.
 
 ## Support
 

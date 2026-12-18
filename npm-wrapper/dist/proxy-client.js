@@ -126,7 +126,7 @@ class ProxyClient {
         }
     }
     async _verify_hosted(prompt, response, model_id) {
-        /** POST /v1/detect on hosted Arkheia API (arkheia-proxy-production.up.railway.app). */
+        /** POST /v1/detect on hosted Arkheia API (api.arkheia.ai). */
         const payload = {
             model: model_id,
             response: response,

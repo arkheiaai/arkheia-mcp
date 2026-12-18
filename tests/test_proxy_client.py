@@ -14,7 +14,7 @@ def client_with_key():
     """ProxyClient with hosted API key configured."""
     return ProxyClient(
         base_url="http://localhost:8098",
-        hosted_url="https://arkheia-proxy-production.up.railway.app",
+        hosted_url="https://api.arkheia.ai",
         api_key="ak_live_testkey",
     )
 
@@ -151,7 +151,7 @@ class TestLocalProxy:
         """Hosted API returns 500 → generic error, not auth or quota."""
         client_with_key._local_available = False
 
-        response_500 = httpx.Response(500, request=httpx.Request("POST", "https://arkheia-proxy-production.up.railway.app/v1/detect"))
+        response_500 = httpx.Response(500, request=httpx.Request("POST", "https://api.arkheia.ai/v1/detect"))
 
         async def mock_post(url, **kwargs):
             raise httpx.HTTPStatusError("Server error", request=response_500.request, response=response_500)
@@ -201,7 +201,7 @@ class TestHostedFallback:
         """Hosted API returns 401 → auth error."""
         client_with_key._local_available = False
 
-        response_401 = httpx.Response(401, request=httpx.Request("POST", "https://arkheia-proxy-production.up.railway.app/v1/detect"))
+        response_401 = httpx.Response(401, request=httpx.Request("POST", "https://api.arkheia.ai/v1/detect"))
 
         async def mock_post(url, **kwargs):
             raise httpx.HTTPStatusError("Unauthorized", request=response_401.request, response=response_401)
@@ -216,7 +216,7 @@ class TestHostedFallback:
         """Hosted API returns 429 → quota error."""
         client_with_key._local_available = False
 
-        response_429 = httpx.Response(429, request=httpx.Request("POST", "https://arkheia-proxy-production.up.railway.app/v1/detect"))
+        response_429 = httpx.Response(429, request=httpx.Request("POST", "https://api.arkheia.ai/v1/detect"))
 
         async def mock_post(url, **kwargs):
             raise httpx.HTTPStatusError("Rate limited", request=response_429.request, response=response_429)
@@ -285,7 +285,7 @@ class TestNeverRaises:
 @pytest.mark.asyncio
 async def test_with_no_local_proxy_configured_verify_goes_straight_to_hosted():
     """The default (no ARKHEIA_PROXY_URL): never try a local address, go to the hosted API."""
-    client = ProxyClient(base_url="", hosted_url="https://arkheia-proxy-production.up.railway.app",
+    client = ProxyClient(base_url="", hosted_url="https://api.arkheia.ai",
                          api_key="ak_live_testkey")
     hosted = MagicMock()
     hosted.json.return_value = {"detection_id": "det_0123456789abcdef", "risk": "LOW",
@@ -294,7 +294,7 @@ async def test_with_no_local_proxy_configured_verify_goes_straight_to_hosted():
     with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=hosted) as post:
         result = await client.verify("prompt", "response", "claude-opus-5-5")
     urls = [call.args[0] if call.args else call.kwargs.get("url") for call in post.call_args_list]
-    assert urls and all(str(u).startswith("https://arkheia-proxy-production.up.railway.app") for u in urls)
+    assert urls and all(str(u).startswith("https://api.arkheia.ai") for u in urls)
     # No affirmative assessment from the service: never LOW.
     assert result["risk_level"] == "NOT_ASSESSED" and result["assessed"] is False
     assert result["source"] == "hosted"

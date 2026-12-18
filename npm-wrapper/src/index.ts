@@ -67,7 +67,7 @@ function handleError(toolName: string, e: any) {
 // Main
 // ---------------------------------------------------------------------------
 
-const CURRENT_VERSION = "1.3.0";
+const CURRENT_VERSION = "1.3.1";
 
 async function checkForUpdate(): Promise<void> {
     // Check once per day — skip if checked recently
@@ -118,13 +118,13 @@ async function main() {
     if (process.env.ARKHEIA_UPDATE_CHECK === "1") checkForUpdate(); // fire-and-forget, never blocks startup
 
     const ARKHEIA_PROXY_URL = process.env.ARKHEIA_PROXY_URL || "http://localhost:8098";
-    const ARKHEIA_HOSTED_URL = process.env.ARKHEIA_HOSTED_URL || "https://arkheia-proxy-production.up.railway.app";
+    const ARKHEIA_HOSTED_URL = process.env.ARKHEIA_HOSTED_URL || "https://api.arkheia.ai";
     const ARKHEIA_API_KEY = process.env.ARKHEIA_API_KEY;
 
     if (!ARKHEIA_API_KEY) {
         process.stderr.write(
             "[arkheia] Warning: ARKHEIA_API_KEY not set.\n" +
-            "Get a free API key at https://arkheia.ai/mcp\n" +
+            "Get a free API key at https://app.arkheia.ai/signup\n" +
             "Then set: export ARKHEIA_API_KEY=ak_live_...\n\n"
         );
     }
@@ -132,7 +132,7 @@ async function main() {
     const egress = applyEgress(process.env);
     const proxy = new ProxyClient(ARKHEIA_PROXY_URL, 10.0, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
     const feedback = new FeedbackClient(ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
-    const server = new McpServer({ name: "arkheia-trust", version: "1.3.0" });
+    const server = new McpServer({ name: "arkheia-trust", version: "1.3.1" });
 
     // ── Detection & audit ──────────────────────────────────────────
 

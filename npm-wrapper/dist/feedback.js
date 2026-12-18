@@ -5,6 +5,7 @@ exports.looksLikeCredential = looksLikeCredential;
 exports.withReportability = withReportability;
 const crypto_1 = require("crypto");
 const zod_1 = require("zod");
+const egress_js_1 = require("./egress.js");
 // ---------------------------------------------------------------------------
 // Customer feedback and reports.
 //
@@ -264,16 +265,7 @@ class FeedbackClient {
         if (!this.api_key) {
             return refused(what, "ARKHEIA_API_KEY is not set.", false);
         }
-        let scheme = "";
-        let host = "";
-        try {
-            const u = new URL(this.hosted_url);
-            scheme = u.protocol;
-            host = u.hostname;
-        }
-        catch { /* below */ }
-        const loopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-        if (scheme !== "https:" && !(scheme === "http:" && loopback)) {
+        if (!(0, egress_js_1.isSecureHostedUrl)(this.hosted_url)) {
             return refused(what, "the configured Arkheia URL is not https, and the key is never sent in clear.", false);
         }
         return undefined;

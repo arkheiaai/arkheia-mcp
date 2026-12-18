@@ -73,7 +73,10 @@ async function run_together_hosted(prompt, model, mode, hostedUrl, arkheiaKey, m
     if (!togetherKey)
         return failed(model, prompt, "TOGETHER_API_KEY not set", "not_checked_no_together_key");
     if (!arkheiaKey) {
-        return failed(model, prompt, "ARKHEIA_API_KEY not set: this model is checked through the Arkheia hosted service, which needs your Arkheia key (free at https://arkheia.ai/mcp).", "not_checked_no_arkheia_key");
+        return failed(model, prompt, "ARKHEIA_API_KEY not set: this model is checked through the Arkheia hosted service, which needs your Arkheia key (free at https://app.arkheia.ai/signup).", "not_checked_no_arkheia_key");
+    }
+    if (!(0, egress_js_1.isSecureHostedUrl)(hostedUrl)) {
+        return failed(model, prompt, "The configured Arkheia URL is not https, so neither key was sent.", "not_checked_insecure_hosted_url");
     }
     const headers = {
         "Content-Type": "application/json",
@@ -130,7 +133,7 @@ async function run_together_hosted(prompt, model, mode, hostedUrl, arkheiaKey, m
             arkheia = { ...(0, assessment_js_1.notAssessed)("incomplete_response"), error: "not_checked_reply_did_not_finish_normally" };
         }
         else {
-            arkheia = (0, assessment_js_1.applyAssessment)({ ...(0, assessment_js_1.safeMeta)(block), source: "hosted" }, (0, assessment_js_1.assessmentFromDetector)(block, "risk"));
+            arkheia = (0, assessment_js_1.applyAssessment)({ ...(0, assessment_js_1.safeMeta)(block), source: "hosted" }, (0, assessment_js_1.assessmentFromDetector)(block, "risk", model));
         }
         // No public surface carries a confidence number; the hosted proxy sends none.
         delete arkheia.confidence;

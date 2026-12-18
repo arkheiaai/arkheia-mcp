@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 # Detection runs on Arkheia's servers; this package only sends the response and returns the signal.
 # ARKHEIA_PROXY_URL is optional: set it only to route through an Arkheia proxy you run yourself.
 ARKHEIA_PROXY_URL = os.environ.get("ARKHEIA_PROXY_URL", "")
-ARKHEIA_HOSTED_URL = os.environ.get("ARKHEIA_HOSTED_URL", "https://arkheia-proxy-production.up.railway.app")
+ARKHEIA_HOSTED_URL = os.environ.get("ARKHEIA_HOSTED_URL", "https://api.arkheia.ai")
 ARKHEIA_API_KEY = os.environ.get("ARKHEIA_API_KEY")
 
 mcp   = FastMCP("arkheia-trust")

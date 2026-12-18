@@ -95,7 +95,7 @@ function handleError(toolName, e) {
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
-const CURRENT_VERSION = "1.3.0";
+const CURRENT_VERSION = "1.3.1";
 async function checkForUpdate() {
     // Check once per day — skip if checked recently
     const markerPath = path.join(os.homedir(), '.arkheia', '.update-check');
@@ -144,17 +144,17 @@ async function main() {
     if (process.env.ARKHEIA_UPDATE_CHECK === "1")
         checkForUpdate(); // fire-and-forget, never blocks startup
     const ARKHEIA_PROXY_URL = process.env.ARKHEIA_PROXY_URL || "http://localhost:8098";
-    const ARKHEIA_HOSTED_URL = process.env.ARKHEIA_HOSTED_URL || "https://arkheia-proxy-production.up.railway.app";
+    const ARKHEIA_HOSTED_URL = process.env.ARKHEIA_HOSTED_URL || "https://api.arkheia.ai";
     const ARKHEIA_API_KEY = process.env.ARKHEIA_API_KEY;
     if (!ARKHEIA_API_KEY) {
         process.stderr.write("[arkheia] Warning: ARKHEIA_API_KEY not set.\n" +
-            "Get a free API key at https://arkheia.ai/mcp\n" +
+            "Get a free API key at https://app.arkheia.ai/signup\n" +
             "Then set: export ARKHEIA_API_KEY=ak_live_...\n\n");
     }
     const egress = (0, egress_js_1.applyEgress)(process.env);
     const proxy = new proxy_client_js_1.ProxyClient(ARKHEIA_PROXY_URL, 10.0, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
     const feedback = new feedback_js_1.FeedbackClient(ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
-    const server = new mcp_js_1.McpServer({ name: "arkheia-trust", version: "1.3.0" });
+    const server = new mcp_js_1.McpServer({ name: "arkheia-trust", version: "1.3.1" });
     // ── Detection & audit ──────────────────────────────────────────
     server.tool("arkheia_verify", "Verify whether an AI response shows signs of fabrication. Call this on EVERY model response before acting on it. Risk guidance: HIGH = warn the user this response may be fabricated and include the detection_id, but still show them the response with the warning. MEDIUM = show with a brief note that Arkheia raised a warning. LOW = show normally (LOW only ever appears with assessed: true). NOT_ASSESSED -- detection could not score this response. It is not a clean result. Verify by other means; not_assessed_reason says why. candidate_alert -- an unqualified warning on a response we could not properly assess. Treat MEDIUM or HIGH here as a reason to check the specific claims now. Never hide or suppress a response — always surface it to the user with the appropriate risk context. When the result says reportable: true, its detection_id can be passed to arkheia_report to say whether the checked response was really right or wrong. When it says reportable: false (a locally checked result), use arkheia_feedback instead.", { prompt: zod_1.z.string(), response: zod_1.z.string(), model: zod_1.z.string() }, async ({ prompt, response, model }) => {
         try {

@@ -145,7 +145,7 @@ test("ARKHEIA_PROXY_URL equal to the hosted origin: the Ollama path sends nothin
 
 test("isArkheiaHostedOrigin: table", () => {
     const custom = "https://hosted.example.test";
-    for (const v of ["https://arkheia-proxy-production.up.railway.app", "HTTPS://Arkheia-Proxy-Production.Up.Railway.App:443/x?y=1", "https://u:p@arkheia-proxy-production.up.railway.app",
+    for (const v of ["https://api.arkheia.ai", "https://api.arkheia.ai:443/x?y=1", "https://u:p@api.arkheia.ai",
         "https://hosted.example.test", "https://HOSTED.example.test:443/api", "garbage", "", "localhost:1"]) {
         assert.equal(isArkheiaHostedOrigin(v, custom), true, v);
     }
@@ -156,11 +156,11 @@ test("isArkheiaHostedOrigin: table", () => {
 });
 
 test("Ollama and verifier addresses that are the hosted service: zero requests to it; remote Ollama host still works; ordinary verify still hosted", async () => {
-    const builtin = "https://arkheia-proxy-production.up.railway.app";
+    const builtin = "https://api.arkheia.ai";
     const custom = "https://hosted.example.test";
     const isHosted = (u: string) => u.startsWith(builtin) || u.startsWith(custom);
     // Ollama address = built-in hosted origin, then = the custom hosted URL: no model call, no verification
-    for (const addr of [builtin, "HTTPS://Arkheia-Proxy-Production.Up.Railway.App:443", custom, custom + "/"]) {
+    for (const addr of [builtin, "https://api.arkheia.ai:443", custom, custom + "/"]) {
         await withChild({ OLLAMA_BASE_URL: addr }, async (client, requests) => {
             const o: any = await client.callTool({ name: "run_ollama", arguments: { prompt: "p", model: "m" } });
             const out = JSON.parse(o.content[0].text);

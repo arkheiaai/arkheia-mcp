@@ -25,7 +25,7 @@
 
 set -euo pipefail
 
-HOSTED_URL="${ARKHEIA_HOSTED_URL:-https://arkheia-proxy-production.up.railway.app}"
+HOSTED_URL="${ARKHEIA_HOSTED_URL:-https://api.arkheia.ai}"
 API_KEY="${ARKHEIA_API_KEY:-}"
 EMAIL=""
 
@@ -312,6 +312,6 @@ echo "  2. The arkheia_verify tool is now available in your conversations"
 echo "  3. Dashboard: https://hermes.arkheia.ai"
 echo "  4. Docs: https://arkheia.ai/docs"
 echo ""
-echo -e "  ${YELLOW}Free tier: 1,500 detections/month${NC}"
-echo -e "  ${YELLOW}Upgrade at https://arkheia.ai/pricing${NC}"
+echo -e "  ${YELLOW}Free for now, with a fair-use monthly allowance${NC}"
+echo -e "  ${YELLOW}Fair use: https://arkheia.ai/fair-use/${NC}"
 echo ""
