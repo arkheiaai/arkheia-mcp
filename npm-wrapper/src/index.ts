@@ -13,6 +13,7 @@ import { call_grok, call_gemini, call_ollama, call_together, modelNameError } fr
 import { FeedbackClient, withReportability, feedbackShape, reportShape, reportsShape } from './feedback.js';
 import { notAssessed } from './assessment.js';
 import { isHostedTogetherModel, run_together_hosted } from './hosted-together.js';
+import { SERVER_INSTRUCTIONS, withNextStep } from './guidance.js';
 import { run_endpoint } from './selfhost.js';
 import { runEndpointCli } from './endpoint-cli.js';
 import { store_entity, retrieve_entities, store_relation } from './memory.js';
@@ -54,7 +55,7 @@ function checkCRLF(): void {
 // ---------------------------------------------------------------------------
 
 function wrapResult(result: any) {
-    return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+    return { content: [{ type: "text" as const, text: JSON.stringify(withNextStep(result)) }] };
 }
 
 function handleError(toolName: string, e: any) {
@@ -139,7 +140,7 @@ async function main() {
     const egress = applyEgress(process.env);
     const proxy = new ProxyClient(ARKHEIA_PROXY_URL, 10.0, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
     const feedback = new FeedbackClient(ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
-    const server = new McpServer({ name: "arkheia-trust", version: "1.4.0" });
+    const server = new McpServer({ name: "arkheia-trust", version: "1.4.0" }, { instructions: SERVER_INSTRUCTIONS });
 
     // ── Detection & audit ──────────────────────────────────────────
 

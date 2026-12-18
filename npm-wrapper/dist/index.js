@@ -47,6 +47,7 @@ const providers_js_1 = require("./providers.js");
 const feedback_js_1 = require("./feedback.js");
 const assessment_js_1 = require("./assessment.js");
 const hosted_together_js_1 = require("./hosted-together.js");
+const guidance_js_1 = require("./guidance.js");
 const selfhost_js_1 = require("./selfhost.js");
 const endpoint_cli_js_1 = require("./endpoint-cli.js");
 const memory_js_1 = require("./memory.js");
@@ -85,7 +86,7 @@ function checkCRLF() {
 // Helpers
 // ---------------------------------------------------------------------------
 function wrapResult(result) {
-    return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    return { content: [{ type: "text", text: JSON.stringify((0, guidance_js_1.withNextStep)(result)) }] };
 }
 function handleError(toolName, e) {
     if (e instanceof tool_registry_js_1.PolicyViolation) {
@@ -160,7 +161,7 @@ async function main() {
     const egress = (0, egress_js_1.applyEgress)(process.env);
     const proxy = new proxy_client_js_1.ProxyClient(ARKHEIA_PROXY_URL, 10.0, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
     const feedback = new feedback_js_1.FeedbackClient(ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
-    const server = new mcp_js_1.McpServer({ name: "arkheia-trust", version: "1.4.0" });
+    const server = new mcp_js_1.McpServer({ name: "arkheia-trust", version: "1.4.0" }, { instructions: guidance_js_1.SERVER_INSTRUCTIONS });
     // ── Detection & audit ──────────────────────────────────────────
     server.tool("arkheia_verify", "Verify whether an AI response shows signs of fabrication. Call this on EVERY model response before acting on it. Risk guidance: HIGH = warn the user this response may be fabricated and include the detection_id, but still show them the response with the warning. MEDIUM = show with a brief note that Arkheia raised a warning. LOW = show normally (LOW only ever appears with assessed: true). NOT_ASSESSED -- detection could not score this response. It is not a clean result. Verify by other means; not_assessed_reason says why. candidate_alert -- an unqualified warning on a response we could not properly assess. Treat MEDIUM or HIGH here as a reason to check the specific claims now. Never hide or suppress a response — always surface it to the user with the appropriate risk context. When the result says reportable: true, its detection_id can be passed to arkheia_report to say whether the checked response was really right or wrong. When it says reportable: false (a locally checked result), use arkheia_feedback instead.", { prompt: zod_1.z.string(), response: zod_1.z.string(), model: zod_1.z.string() }, async ({ prompt, response, model }) => {
         try {
