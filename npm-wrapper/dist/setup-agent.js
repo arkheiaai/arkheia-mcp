@@ -33,10 +33,13 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.HOOK_COMMAND = void 0;
 exports.block = block;
 exports.applyBlock = applyBlock;
 exports.runSetupAgent = runSetupAgent;
+exports.applyHook = applyHook;
 const fs = __importStar(require("fs"));
+const os = __importStar(require("os"));
 const path = __importStar(require("path"));
 const readline = __importStar(require("readline"));
 const guidance_js_1 = require("./guidance.js");
@@ -46,6 +49,7 @@ const out = (s) => fs.writeSync(1, s + "\n");
 const err = (s) => fs.writeSync(2, s + "\n");
 const ALLOWED = ["CLAUDE.md", "AGENTS.md", "GEMINI.md"];
 const USAGE = "Usage: mcp-server setup-agent [--file CLAUDE.md|AGENTS.md|GEMINI.md] [--print] [--yes]\n" +
+    "       mcp-server setup-agent --hook [--user] [--yes]   (adds an alert-reminder hook to Claude Code settings)\n" +
     "Default file: ./CLAUDE.md if it exists, otherwise ./AGENTS.md. --print only shows the text. Without --yes you are asked first.";
 function block() { return `${guidance_js_1.BLOCK_BEGIN}\n${guidance_js_1.AGENT_PROTOCOL}${guidance_js_1.BLOCK_END}\n`; }
 /** The file's new content: an existing marked block is replaced, otherwise the block is appended. Nothing else changes. */
@@ -76,12 +80,18 @@ async function runSetupAgent(args, opts = {}) {
     let file;
     let print = false;
     let yes = false;
+    let hook = false;
+    let user = false;
     for (let i = 0; i < args.length; i++) {
         const a = args[i];
         if (a === "--print")
             print = true;
         else if (a === "--yes" || a === "-y")
             yes = true;
+        else if (a === "--hook")
+            hook = true;
+        else if (a === "--user")
+            user = true;
         else if (a === "--file") {
             file = args[++i];
             if (!file) {
@@ -96,6 +106,12 @@ async function runSetupAgent(args, opts = {}) {
             err(USAGE);
             return 2;
         }
+    }
+    if (hook)
+        return installHook({ cwd, user, print, yes, ask: opts.ask ?? defaultAsk });
+    if (user) {
+        err("--user only goes with --hook");
+        return 2;
     }
     if (print) {
         out(block());
@@ -125,6 +141,61 @@ async function runSetupAgent(args, opts = {}) {
         fs.writeFileSync(target + ".bak", existing, { mode: 0o600 });
     const tmp = `${target}.arkheia-tmp`;
     fs.writeFileSync(tmp, next);
+    fs.renameSync(tmp, target);
+    out(`Updated ${target}.`);
+    return 0;
+}
+// ── Optional Claude Code hook: remind the agent of unresolved alerts after each tool call ──────────────────────
+exports.HOOK_COMMAND = "mcp-server alerts --hook";
+const hookGroup = () => ({ matcher: "", hooks: [{ type: "command", command: exports.HOOK_COMMAND }] });
+/** Adds our hook group to settings, leaving everything else (including other hooks) as it is. */
+function applyHook(settings) {
+    const s = settings && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+    const hooks = s.hooks && typeof s.hooks === "object" && !Array.isArray(s.hooks) ? s.hooks : {};
+    const post = Array.isArray(hooks.PostToolUse) ? hooks.PostToolUse : [];
+    const has = post.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => h?.command === exports.HOOK_COMMAND));
+    if (has)
+        return s;
+    return { ...s, hooks: { ...hooks, PostToolUse: [...post, hookGroup()] } };
+}
+async function installHook(o) {
+    const target = o.user ? path.join(os.homedir(), ".claude", "settings.json") : path.join(o.cwd, ".claude", "settings.json");
+    const snippet = JSON.stringify({ hooks: { PostToolUse: [hookGroup()] } }, null, 2);
+    if (o.print) {
+        out(snippet);
+        return 0;
+    }
+    let existing = "";
+    let parsed = {};
+    if (fs.existsSync(target)) {
+        existing = fs.readFileSync(target, "utf8");
+        try {
+            parsed = existing.trim() ? JSON.parse(existing) : {};
+        }
+        catch {
+            err(`${target} is not valid JSON, so it was not changed.`);
+            return 1;
+        }
+    }
+    const next = applyHook(parsed);
+    if (next === parsed) {
+        out(`${target} already has the Arkheia alert hook. Nothing changed.`);
+        return 0;
+    }
+    out(`This will add this hook to ${target}, next to anything already there:\n\n${snippet}\n`);
+    out("The command needs mcp-server on your PATH (npm install -g @arkheia/mcp-server). It prints nothing when there are no unresolved alerts.");
+    if (fs.existsSync(target))
+        out(`A backup of the current file is kept as ${target}.bak.`);
+    const ok = o.yes || await o.ask("Go ahead? [y/N] ");
+    if (!ok) {
+        out("Nothing was changed.");
+        return 1;
+    }
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    if (fs.existsSync(target))
+        fs.writeFileSync(target + ".bak", existing, { mode: 0o600 });
+    const tmp = `${target}.arkheia-tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n");
     fs.renameSync(tmp, target);
     out(`Updated ${target}.`);
     return 0;

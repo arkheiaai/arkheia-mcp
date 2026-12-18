@@ -155,6 +155,10 @@ npx @arkheia/mcp-server setup-agent --file GEMINI.md --yes
 
 It edits one file (`CLAUDE.md` if present, otherwise `AGENTS.md`; `GEMINI.md` with `--file`), only between `<!-- arkheia:begin -->` and `<!-- arkheia:end -->`, keeps a `.bak`, and running it again replaces the block rather than adding another. Installing the package still changes nothing. Arkheia is in early development and accuracy is still improving.
 
+### Alerts seen by sub-agents
+
+Each MEDIUM, HIGH or not-checked-with-a-warning result is noted in `~/.arkheia/alerts.jsonl` (detection id, model, risk and time only; never prompts, replies or keys; entries older than 7 days are dropped). The `arkheia_alerts` tool and `mcp-server alerts` list the ones nobody has reported on yet, and every `next_step` mentions any that are still open, so an orchestrator sees what its sub-agents saw. For a reminder after every tool call in Claude Code, run `mcp-server setup-agent --hook` (or `--user`); it shows the exact change, asks first, and keeps a `.bak`.
+
 ## What `arkheia_verify` sends
 
 When no local Arkheia proxy is running, `arkheia_verify` and the `run_*` tools send the prompt, the response and the model name to the hosted service, with your key in a request header. Nothing else from your machine is sent. `run_ollama` never contacts the hosted service.
