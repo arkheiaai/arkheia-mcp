@@ -66,6 +66,12 @@ export const REGISTRY: Record<string, ToolPolicy> = {
         network_egress: true,
         description: "Call Together AI API and screen response through Arkheia",
     },
+    run_endpoint: {
+        name: "run_endpoint",
+        permissions: [Permission.READ, Permission.EXECUTE],
+        network_egress: true,
+        description: "Call your own saved DeepSeek V4.1 Flash server and check the reply through Arkheia",
+    },
     run_ollama: {
         name: "run_ollama",
         permissions: [Permission.READ, Permission.EXECUTE],

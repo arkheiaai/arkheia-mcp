@@ -13,6 +13,8 @@ import { call_grok, call_gemini, call_ollama, call_together, modelNameError } fr
 import { FeedbackClient, withReportability, feedbackShape, reportShape, reportsShape } from './feedback.js';
 import { notAssessed } from './assessment.js';
 import { isHostedTogetherModel, run_together_hosted } from './hosted-together.js';
+import { run_endpoint } from './selfhost.js';
+import { runEndpointCli } from './endpoint-cli.js';
 import { store_entity, retrieve_entities, store_relation } from './memory.js';
 
 // ---------------------------------------------------------------------------
@@ -67,7 +69,7 @@ function handleError(toolName: string, e: any) {
 // Main
 // ---------------------------------------------------------------------------
 
-const CURRENT_VERSION = "1.3.1";
+const CURRENT_VERSION = "1.4.0";
 
 async function checkForUpdate(): Promise<void> {
     // Check once per day — skip if checked recently
@@ -111,6 +113,11 @@ async function main() {
         process.exit(0);
     }
 
+    // `endpoint set|list|remove`: save or inspect your own server, then exit (no MCP server is started).
+    if (process.argv[2] === "endpoint") {
+        process.exit(await runEndpointCli(process.argv.slice(3)));
+    }
+
     loadConfig();
     checkCRLF();
     // Opt-in only: the check writes ~/.arkheia/.update-check, and a default run must change nothing in the user's
@@ -132,7 +139,7 @@ async function main() {
     const egress = applyEgress(process.env);
     const proxy = new ProxyClient(ARKHEIA_PROXY_URL, 10.0, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
     const feedback = new FeedbackClient(ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
-    const server = new McpServer({ name: "arkheia-trust", version: "1.3.1" });
+    const server = new McpServer({ name: "arkheia-trust", version: "1.4.0" });
 
     // ── Detection & audit ──────────────────────────────────────────
 
@@ -287,6 +294,18 @@ async function main() {
                 const pr = await call_together(prompt, model);
                 return await screenProviderReply(pr, prompt, model);
             } catch (e: any) { return handleError("run_together", e); }
+        }
+    );
+
+    server.tool(
+        "run_endpoint",
+        "Call your own DeepSeek V4.1 Flash server (saved once with `mcp-server endpoint set`) from this machine and check the reply through Arkheia. Only DeepSeek V4.1 Flash (deepseek-ai/DeepSeek-V4.1-Flash-1214) is supported for now, and coding work should pass mode \"code\" to be checked. Arkheia receives the reply, its token log-probabilities and token counts; your server key stays on your machine and goes only to your server. Results from your own server are labelled unconfirmed (host_confirmation) until they are confirmed. This is early development and accuracy is still improving. A reply that could not be checked is returned NOT_ASSESSED, never LOW. Needs ARKHEIA_API_KEY. When the result says reportable: true, its detection_id can be passed to arkheia_report.",
+        { prompt: z.string(), model: z.string().default("deepseek-ai/DeepSeek-V4.1-Flash-1214"), mode: z.enum(["code"]).optional() },
+        async ({ prompt, model, mode }) => {
+            try {
+                check("run_endpoint");
+                return wrapResult(await run_endpoint(prompt, model, mode, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY));
+            } catch (e: any) { return handleError("run_endpoint", e); }
         }
     );
 

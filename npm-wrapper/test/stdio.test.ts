@@ -34,7 +34,7 @@ test("built server over stdio: fallback verify, tools/list and feedback, with no
         for (const t of ["arkheia_verify", "arkheia_feedback", "arkheia_report", "arkheia_reports"]) {
             assert.ok(tools.includes(t), `tools/list has ${t}`);
         }
-        assert.equal(tools.length, 12);
+        assert.equal(tools.length, 13);
 
         // local proxy "down" -> falls back to hosted: the path that used to log to stdout
         const v: any = await client.callTool({ name: "arkheia_verify", arguments: { prompt: "p", response: "r", model: "m" } });

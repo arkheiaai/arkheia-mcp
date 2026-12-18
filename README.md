@@ -159,6 +159,24 @@ The MCP tools send the same thing as a direct call: the prompt, the response and
 
 DeepSeek V4.1 Flash (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) is checked for coding work through `run_together`. Pass the model above with `mode: "code"`; it uses your `TOGETHER_API_KEY` and `ARKHEIA_API_KEY`. This is early development and accuracy is still improving. A reply that could not be checked comes back `NOT_ASSESSED`, never as LOW.
 
+## Your own DeepSeek server
+
+If you run DeepSeek V4.1 Flash yourself (on your own machine, your own cloud, or another provider), Arkheia can check its replies. You name the address once; it is saved in `~/.arkheia/config.json` on your machine only.
+
+```
+npx @arkheia/mcp-server endpoint set \
+  --model deepseek-ai/DeepSeek-V4.1-Flash-1214 \
+  --base-url https://your-server.example.com/v1 \
+  --server-model NAME_YOUR_SERVER_USES \
+  --key-env MY_DEEPSEEK_KEY
+```
+
+`--key-env` is the NAME of an environment variable that holds your server key (leave it out for a server on your own machine). The key itself is never saved and never sent to Arkheia; it goes only to your server. Addresses must be https (plain http only for your own machine), and redirects are refused.
+
+Setup sends your server one small coding request and tells you plainly whether replies can be checked. A server can be checked only if it returns token log-probabilities and a thinking-token count. Then use the `run_endpoint` tool with `mode: "code"`. Arkheia receives the reply, its token log-probabilities and token counts, and needs your `ARKHEIA_API_KEY`. Results from your own server are labelled `unconfirmed` until they are confirmed. This is early development and accuracy is still improving. A reply that could not be checked is `NOT_ASSESSED`, never LOW.
+
+`endpoint list` shows what is saved; `endpoint remove --model ID` deletes an entry.
+
 ## MCP Tools
 
 | Tool | Description |
@@ -169,6 +187,7 @@ DeepSeek V4.1 Flash (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) is checked for codi
 | `run_gemini` | Call Gemini + screen for fabrication |
 | `run_ollama` | Call local Ollama model + screen |
 | `run_together` | Call Together AI (Kimi, DeepSeek) + screen |
+| `run_endpoint` | Call your own DeepSeek V4.1 Flash server + check the reply |
 
 ## Price
 
