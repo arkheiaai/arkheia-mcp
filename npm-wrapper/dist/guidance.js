@@ -5,7 +5,7 @@
  * instructions. Plain wording only.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SERVER_INSTRUCTIONS = void 0;
+exports.BLOCK_END = exports.BLOCK_BEGIN = exports.AGENT_PROTOCOL = exports.SERVER_INSTRUCTIONS = void 0;
 exports.nextStepFor = nextStepFor;
 exports.withNextStep = withNextStep;
 exports.SERVER_INSTRUCTIONS = `Arkheia checks the replies that the run_* tools return. Treat each check as live information while you work, not as a gate at the end of a task. Do not call arkheia_verify on every reply.
@@ -60,3 +60,7 @@ function withNextStep(result) {
     const step = nextStepFor(r.arkheia);
     return step ? { ...r, next_step: step } : result;
 }
+/** The text `mcp-server setup-agent` adds to an agent instructions file (and CLAUDE_MD_TEMPLATE.md holds). */
+exports.AGENT_PROTOCOL = `## Arkheia fabrication checks\n\n${exports.SERVER_INSTRUCTIONS}\n`;
+exports.BLOCK_BEGIN = "<!-- arkheia:begin -->";
+exports.BLOCK_END = "<!-- arkheia:end -->";

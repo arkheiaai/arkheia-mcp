@@ -57,3 +57,8 @@ export function withNextStep<T>(result: T): T {
     const step = nextStepFor(r.arkheia);
     return step ? { ...r, next_step: step } : result;
 }
+
+/** The text `mcp-server setup-agent` adds to an agent instructions file (and CLAUDE_MD_TEMPLATE.md holds). */
+export const AGENT_PROTOCOL = `## Arkheia fabrication checks\n\n${SERVER_INSTRUCTIONS}\n`;
+export const BLOCK_BEGIN = "<!-- arkheia:begin -->";
+export const BLOCK_END = "<!-- arkheia:end -->";

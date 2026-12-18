@@ -49,6 +49,7 @@ const assessment_js_1 = require("./assessment.js");
 const hosted_together_js_1 = require("./hosted-together.js");
 const guidance_js_1 = require("./guidance.js");
 const selfhost_js_1 = require("./selfhost.js");
+const setup_agent_js_1 = require("./setup-agent.js");
 const endpoint_cli_js_1 = require("./endpoint-cli.js");
 const memory_js_1 = require("./memory.js");
 // ---------------------------------------------------------------------------
@@ -141,6 +142,9 @@ async function main() {
         process.exit(0);
     }
     // `endpoint set|list|remove`: save or inspect your own server, then exit (no MCP server is started).
+    if (process.argv[2] === "setup-agent") {
+        process.exit(await (0, setup_agent_js_1.runSetupAgent)(process.argv.slice(3)));
+    }
     if (process.argv[2] === "endpoint") {
         process.exit(await (0, endpoint_cli_js_1.runEndpointCli)(process.argv.slice(3)));
     }

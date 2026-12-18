@@ -15,6 +15,7 @@ import { notAssessed } from './assessment.js';
 import { isHostedTogetherModel, run_together_hosted } from './hosted-together.js';
 import { SERVER_INSTRUCTIONS, withNextStep } from './guidance.js';
 import { run_endpoint } from './selfhost.js';
+import { runSetupAgent } from './setup-agent.js';
 import { runEndpointCli } from './endpoint-cli.js';
 import { store_entity, retrieve_entities, store_relation } from './memory.js';
 
@@ -115,6 +116,9 @@ async function main() {
     }
 
     // `endpoint set|list|remove`: save or inspect your own server, then exit (no MCP server is started).
+    if (process.argv[2] === "setup-agent") {
+        process.exit(await runSetupAgent(process.argv.slice(3)));
+    }
     if (process.argv[2] === "endpoint") {
         process.exit(await runEndpointCli(process.argv.slice(3)));
     }
