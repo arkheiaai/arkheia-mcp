@@ -12,6 +12,7 @@ import { applyEgress, isArkheiaHostedOrigin, displayOrigin, describeTransportErr
 import { call_grok, call_gemini, call_ollama, call_together, modelNameError } from './providers.js';
 import { FeedbackClient, withReportability, feedbackShape, reportShape, reportsShape } from './feedback.js';
 import { notAssessed } from './assessment.js';
+import { isHostedTogetherModel, run_together_hosted } from './hosted-together.js';
 import { store_entity, retrieve_entities, store_relation } from './memory.js';
 
 // ---------------------------------------------------------------------------
@@ -275,11 +276,14 @@ async function main() {
 
     server.tool(
         "run_together",
-        "Call Together AI (Kimi K2.5, DeepSeek, etc.) and screen the response through Arkheia.",
-        { prompt: z.string(), model: z.string().default("moonshotai/Kimi-K2.5") },
-        async ({ prompt, model }) => {
+        "Call Together AI (Kimi K2.5, DeepSeek, etc.) and screen the response through Arkheia. For DeepSeek V4.1 Flash (deepseek-ai/DeepSeek-V4.1-Flash-1214) the request goes through the hosted Arkheia service, and coding work should pass mode \"code\" to be checked; other work is returned unchecked for that model. Needs TOGETHER_API_KEY and ARKHEIA_API_KEY. When the result says reportable: true, its detection_id can be passed to arkheia_report.",
+        { prompt: z.string(), model: z.string().default("moonshotai/Kimi-K2.5"), mode: z.enum(["code"]).optional() },
+        async ({ prompt, model, mode }) => {
             try {
                 check("run_together");
+                if (isHostedTogetherModel(model)) {
+                    return wrapResult(await run_together_hosted(prompt, model, mode, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY));
+                }
                 const pr = await call_together(prompt, model);
                 return await screenProviderReply(pr, prompt, model);
             } catch (e: any) { return handleError("run_together", e); }

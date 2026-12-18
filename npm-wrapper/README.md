@@ -122,6 +122,12 @@ grok mcp test arkheia
 | `memory_retrieve` | Knowledge graph lookup |
 | `memory_relate` | Create relationship between entities |
 
+## `run_together` and DeepSeek V4.1 Flash
+
+DeepSeek V4.1 Flash (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) is checked for coding work. Pass `mode: "code"` to `run_together`; without it the reply comes back unchecked.
+For this model the request is sent through the Arkheia hosted service, using your `TOGETHER_API_KEY` and `ARKHEIA_API_KEY`, and the result carries the check from that service (with a `detection_id` you can pass to `arkheia_report`). Other Together models go straight to Together as before.
+This is early development and accuracy is still improving. A reply that could not be checked is reported as `NOT_ASSESSED`, never as LOW.
+
 ## What `arkheia_verify` sends
 
 When no local Arkheia proxy is running, `arkheia_verify` and the `run_*` tools send the prompt, the response and the model name to the hosted service, with your key in a request header. Nothing else from your machine is sent. `run_ollama` never contacts the hosted service.

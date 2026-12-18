@@ -182,3 +182,27 @@ test("published schemas express the enforced rules, and calls enforce them", asy
         assert.ok(!(await refused("arkheia_feedback", { message: "hello there", email: "a@b.co" })));
     });
 });
+
+test("run_together: DeepSeek V4.1 Flash goes via the hosted route with no separate verify; other models go direct and are verified", async () => {
+    await withServer({ TOGETHER_API_KEY: "tg_DUMMYDUMMYDUMMY00" }, async (client, log) => {
+        const tools = (await client.listTools()).tools;
+        const props: any = tools.find((t) => t.name === "run_together")!.inputSchema.properties;
+        assert.ok(props.mode, "run_together takes an optional mode");
+
+        const h: any = await client.callTool({ name: "run_together", arguments: { prompt: "p", model: "deepseek-ai/DeepSeek-V4.1-Flash-1214", mode: "code" } });
+        const hb = JSON.parse(h.content[0].text);
+        assert.equal(hb.response, "hosted answer");
+        assert.equal(hb.arkheia.risk_level, "LOW");
+        assert.equal(hb.arkheia.detection_id, "det_0123456789abcdef");
+        assert.equal(hb.arkheia.reportable, true);
+        assert.deepEqual(log(), ["https://hosted.example.test/v1/chat/completions"], "one hosted call, no separate verify, no direct Together call");
+
+        const o: any = await client.callTool({ name: "run_together", arguments: { prompt: "p", model: "moonshotai/Kimi-K2.5" } });
+        const ob = JSON.parse(o.content[0].text);
+        assert.equal(ob.response, "provider answer");
+        assert.equal(ob.arkheia.source, "hosted");
+        const rest = log().slice(1);
+        assert.ok(rest[0].startsWith("https://api.together.xyz/"), "direct to Together");
+        assert.ok(rest.some((u) => u.endsWith("/v1/detect")), "text verify still called");
+    });
+});
