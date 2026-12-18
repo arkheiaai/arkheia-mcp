@@ -14,7 +14,9 @@ import { FeedbackClient, withReportability, feedbackShape, reportShape, reportsS
 import { notAssessed } from './assessment.js';
 import { isHostedTogetherModel, run_together_hosted } from './hosted-together.js';
 import { SERVER_INSTRUCTIONS, withNextStep } from './guidance.js';
+import { recordAlert, recordResolution, nagText, unresolvedAlerts, ageText } from './ledger.js';
 import { run_endpoint } from './selfhost.js';
+import { runAlertsCli } from './alerts-cli.js';
 import { runSetupAgent } from './setup-agent.js';
 import { runEndpointCli } from './endpoint-cli.js';
 import { store_entity, retrieve_entities, store_relation } from './memory.js';
@@ -56,7 +58,14 @@ function checkCRLF(): void {
 // ---------------------------------------------------------------------------
 
 function wrapResult(result: any) {
-    return { content: [{ type: "text" as const, text: JSON.stringify(withNextStep(result)) }] };
+    // run_* results carry an arkheia block: note an alert in the shared ledger, and point at earlier open ones.
+    if (result && typeof result === "object" && result.arkheia && typeof result.arkheia === "object") recordAlert(result.arkheia, result.model);
+    let out: any = withNextStep(result);
+    if (out && typeof out.next_step === "string") {
+        const id = out.arkheia?.detection_id;
+        out = { ...out, next_step: out.next_step + nagText(typeof id === "string" ? id : undefined) };
+    }
+    return { content: [{ type: "text" as const, text: JSON.stringify(out) }] };
 }
 
 function handleError(toolName: string, e: any) {
@@ -116,6 +125,9 @@ async function main() {
     }
 
     // `endpoint set|list|remove`: save or inspect your own server, then exit (no MCP server is started).
+    if (process.argv[2] === "alerts") {
+        process.exit(await runAlertsCli(process.argv.slice(3)));
+    }
     if (process.argv[2] === "setup-agent") {
         process.exit(await runSetupAgent(process.argv.slice(3)));
     }
@@ -156,6 +168,7 @@ async function main() {
             try {
                 check("arkheia_verify");
                 const result = await proxy.verify(prompt, response, model);
+                recordAlert(result, model);
                 return wrapResult(withReportability(result));
             } catch (e: any) { return handleError("arkheia_verify", e); }
         }
@@ -203,13 +216,29 @@ async function main() {
     );
 
     server.tool(
+        "arkheia_alerts",
+        "List the Arkheia alerts (MEDIUM, HIGH, or not checked with a warning) from the last 24 hours that nobody has reported on yet, including ones seen by sub-agents. Call it before you build on work that sub-agents did. Returns each alert's detection_id, model, risk and age. Report on each with arkheia_report once you have checked it.",
+        {},
+        async () => {
+            try {
+                check("arkheia_alerts");
+                const now = Date.now();
+                const alerts = unresolvedAlerts(now).map((a) => ({ detection_id: a.detection_id, model: a.model, risk: a.risk, age: ageText(a.at, now) }));
+                return wrapResult({ count: alerts.length, alerts });
+            } catch (e: any) { return handleError("arkheia_alerts", e); }
+        }
+    );
+
+    server.tool(
         "arkheia_report",
         "Say whether a response that arkheia_verify checked was really wrong or fine. Pass the detection_id field from that arkheia_verify result, only when the result says reportable: true; a locally checked result cannot be reported, so use arkheia_feedback for it. outcome 'wrong' means the model's response was fabricated or incorrect, 'fine' means it was correct; this grades the model's response, not Arkheia's score. Give one line of evidence if you checked, and reporter_kind 'human' only when the user is reporting. One report per detection; success is reported only when the service returns a report_id. If the result is 'unknown' or says a report already exists, check arkheia_reports (action list) instead of sending again.",
         reportShape,
         async (args) => {
             try {
                 check("arkheia_report");
-                return wrapFeedback(await feedback.send_report(args));
+                const rep: any = await feedback.send_report(args);
+                if (rep?.recorded === true) recordResolution(args.detection_id, args.outcome);
+                return wrapFeedback(rep);
             } catch (e: any) { return feedbackError("arkheia_report", e); }
         }
     );

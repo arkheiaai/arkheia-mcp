@@ -66,6 +66,12 @@ export const REGISTRY: Record<string, ToolPolicy> = {
         network_egress: true,
         description: "Call Together AI API and screen response through Arkheia",
     },
+    arkheia_alerts: {
+        name: "arkheia_alerts",
+        permissions: [Permission.READ],
+        network_egress: false,
+        description: "List unresolved Arkheia alerts from the last 24 hours",
+    },
     run_endpoint: {
         name: "run_endpoint",
         permissions: [Permission.READ, Permission.EXECUTE],

@@ -48,7 +48,9 @@ const feedback_js_1 = require("./feedback.js");
 const assessment_js_1 = require("./assessment.js");
 const hosted_together_js_1 = require("./hosted-together.js");
 const guidance_js_1 = require("./guidance.js");
+const ledger_js_1 = require("./ledger.js");
 const selfhost_js_1 = require("./selfhost.js");
+const alerts_cli_js_1 = require("./alerts-cli.js");
 const setup_agent_js_1 = require("./setup-agent.js");
 const endpoint_cli_js_1 = require("./endpoint-cli.js");
 const memory_js_1 = require("./memory.js");
@@ -87,7 +89,15 @@ function checkCRLF() {
 // Helpers
 // ---------------------------------------------------------------------------
 function wrapResult(result) {
-    return { content: [{ type: "text", text: JSON.stringify((0, guidance_js_1.withNextStep)(result)) }] };
+    // run_* results carry an arkheia block: note an alert in the shared ledger, and point at earlier open ones.
+    if (result && typeof result === "object" && result.arkheia && typeof result.arkheia === "object")
+        (0, ledger_js_1.recordAlert)(result.arkheia, result.model);
+    let out = (0, guidance_js_1.withNextStep)(result);
+    if (out && typeof out.next_step === "string") {
+        const id = out.arkheia?.detection_id;
+        out = { ...out, next_step: out.next_step + (0, ledger_js_1.nagText)(typeof id === "string" ? id : undefined) };
+    }
+    return { content: [{ type: "text", text: JSON.stringify(out) }] };
 }
 function handleError(toolName, e) {
     if (e instanceof tool_registry_js_1.PolicyViolation) {
@@ -142,6 +152,9 @@ async function main() {
         process.exit(0);
     }
     // `endpoint set|list|remove`: save or inspect your own server, then exit (no MCP server is started).
+    if (process.argv[2] === "alerts") {
+        process.exit(await (0, alerts_cli_js_1.runAlertsCli)(process.argv.slice(3)));
+    }
     if (process.argv[2] === "setup-agent") {
         process.exit(await (0, setup_agent_js_1.runSetupAgent)(process.argv.slice(3)));
     }
@@ -171,6 +184,7 @@ async function main() {
         try {
             (0, tool_registry_js_1.check)("arkheia_verify");
             const result = await proxy.verify(prompt, response, model);
+            (0, ledger_js_1.recordAlert)(result, model);
             return wrapResult((0, feedback_js_1.withReportability)(result));
         }
         catch (e) {
@@ -209,10 +223,24 @@ async function main() {
             return feedbackError("arkheia_feedback", e);
         }
     });
+    server.tool("arkheia_alerts", "List the Arkheia alerts (MEDIUM, HIGH, or not checked with a warning) from the last 24 hours that nobody has reported on yet, including ones seen by sub-agents. Call it before you build on work that sub-agents did. Returns each alert's detection_id, model, risk and age. Report on each with arkheia_report once you have checked it.", {}, async () => {
+        try {
+            (0, tool_registry_js_1.check)("arkheia_alerts");
+            const now = Date.now();
+            const alerts = (0, ledger_js_1.unresolvedAlerts)(now).map((a) => ({ detection_id: a.detection_id, model: a.model, risk: a.risk, age: (0, ledger_js_1.ageText)(a.at, now) }));
+            return wrapResult({ count: alerts.length, alerts });
+        }
+        catch (e) {
+            return handleError("arkheia_alerts", e);
+        }
+    });
     server.tool("arkheia_report", "Say whether a response that arkheia_verify checked was really wrong or fine. Pass the detection_id field from that arkheia_verify result, only when the result says reportable: true; a locally checked result cannot be reported, so use arkheia_feedback for it. outcome 'wrong' means the model's response was fabricated or incorrect, 'fine' means it was correct; this grades the model's response, not Arkheia's score. Give one line of evidence if you checked, and reporter_kind 'human' only when the user is reporting. One report per detection; success is reported only when the service returns a report_id. If the result is 'unknown' or says a report already exists, check arkheia_reports (action list) instead of sending again.", feedback_js_1.reportShape, async (args) => {
         try {
             (0, tool_registry_js_1.check)("arkheia_report");
-            return wrapFeedback(await feedback.send_report(args));
+            const rep = await feedback.send_report(args);
+            if (rep?.recorded === true)
+                (0, ledger_js_1.recordResolution)(args.detection_id, args.outcome);
+            return wrapFeedback(rep);
         }
         catch (e) {
             return feedbackError("arkheia_report", e);
