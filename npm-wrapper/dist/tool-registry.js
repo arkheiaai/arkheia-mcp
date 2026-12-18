@@ -61,6 +61,18 @@ exports.REGISTRY = {
         network_egress: true,
         description: "Call Together AI API and screen response through Arkheia",
     },
+    arkheia_alerts: {
+        name: "arkheia_alerts",
+        permissions: [Permission.READ],
+        network_egress: false,
+        description: "List unresolved Arkheia alerts from the last 24 hours",
+    },
+    run_endpoint: {
+        name: "run_endpoint",
+        permissions: [Permission.READ, Permission.EXECUTE],
+        network_egress: true,
+        description: "Call your own saved DeepSeek V4.1 Flash server and check the reply through Arkheia",
+    },
     run_ollama: {
         name: "run_ollama",
         permissions: [Permission.READ, Permission.EXECUTE],

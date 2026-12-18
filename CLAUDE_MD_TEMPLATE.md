@@ -1,27 +1,21 @@
-# Fabrication Detection — Arkheia
+## Arkheia fabrication checks
 
-This project uses Arkheia for runtime fabrication detection.
-The `arkheia_verify` MCP tool is available in every conversation.
+Arkheia checks the replies that the run_* tools return. Treat each check as live information while you work, not as a gate at the end of a task. Do not call arkheia_verify on every reply.
 
-## Verification Protocol
+What to do with a result:
+- LOW: carry on.
+- MEDIUM: pause before you rely on the reply. Check the claims that matter first (open the file, run the test, read the document).
+- HIGH: stop autonomous action on that reply (no commit, merge, deploy or send) until the specific claims have been checked against sources. If they cannot be verified, regenerate the reply with stronger grounding, or ask the user.
+- NOT_ASSESSED, "not checked", or a host_confirmation of "unconfirmed": this is not a clean result. Check the claims that matter by other means.
+- Never hide the reply from the user, whatever the result.
 
-Before presenting any substantive response to the user:
-1. Call `arkheia_verify` with the model name, prompt, and response
-2. Check the `risk_level` field in the result
+Say what you are doing, in the work as it happens, using these phrases:
+- "Investigating HIGH alert before I rely on that output."
+- "HIGH alert looks genuine: <claim> appears invented or mislocated."
+- "False positive after investigation: <claim> is supported by <source>, so I am carrying on."
 
-### Risk Handling
-- **LOW**: Present normally
-- **MEDIUM**: Present with caveat — "Arkheia raised a warning on this response. Key claims should be verified."
-- **HIGH**: Do not present as-is. Investigate the specific claims against known sources. If claims cannot be verified, regenerate or escalate to the user with the detection result.
-- **NOT_ASSESSED** (or UNKNOWN): Not a clean result. Verify by other means and include the `detection_id`. If `candidate_alert` is MEDIUM or HIGH, check the specific claims now.
+Close the loop. After you investigate, call arkheia_report with the detection_id, outcome "wrong" (the model's reply was wrong) or "fine", and one line of evidence saying how you know. Leave out keys, prompts and personal data. Also report a reply that later turns out wrong (a test fails, a file or function does not exist) even if Arkheia did not flag it. You are grading the model's reply, never Arkheia's score.
 
-### Sub-Agent Outputs
-When spawning background agents or parallel workers:
-- Verify each agent's output independently before merging
-- A HIGH risk from any agent blocks the merge until investigated
-- Log all detection results for audit
+If you are a sub-agent, list every MEDIUM, HIGH or not-checked alert you saw (detection_id, what you checked, outcome) in your final report. If you hand work to sub-agents, ask them for this, and call arkheia_alerts before you build on their results.
 
-### What NOT to Do
-- Do not skip verification because the response "looks correct"
-- Do not suppress HIGH findings — the user needs to know
-- Do not retry the same prompt hoping for a different result
+Arkheia is in early development and its accuracy is still improving.

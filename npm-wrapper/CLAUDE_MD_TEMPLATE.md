@@ -1,33 +1,21 @@
-# Fabrication Detection — Arkheia
+## Arkheia fabrication checks
 
-When Arkheia MCP tools are available in this session, follow this protocol.
+Arkheia checks the replies that the run_* tools return. Treat each check as live information while you work, not as a gate at the end of a task. Do not call arkheia_verify on every reply.
 
-## Detection
+What to do with a result:
+- LOW: carry on.
+- MEDIUM: pause before you rely on the reply. Check the claims that matter first (open the file, run the test, read the document).
+- HIGH: stop autonomous action on that reply (no commit, merge, deploy or send) until the specific claims have been checked against sources. If they cannot be verified, regenerate the reply with stronger grounding, or ask the user.
+- NOT_ASSESSED, "not checked", or a host_confirmation of "unconfirmed": this is not a clean result. Check the claims that matter by other means.
+- Never hide the reply from the user, whatever the result.
 
-Call `arkheia_verify` on EVERY model response before surfacing it to the user. Do not skip responses that appear obviously correct.
+Say what you are doing, in the work as it happens, using these phrases:
+- "Investigating HIGH alert before I rely on that output."
+- "HIGH alert looks genuine: <claim> appears invented or mislocated."
+- "False positive after investigation: <claim> is supported by <source>, so I am carrying on."
 
-## Risk Escalation
+Close the loop. After you investigate, call arkheia_report with the detection_id, outcome "wrong" (the model's reply was wrong) or "fine", and one line of evidence saying how you know. Leave out keys, prompts and personal data. Also report a reply that later turns out wrong (a test fails, a file or function does not exist) even if Arkheia did not flag it. You are grading the model's reply, never Arkheia's score.
 
-- **HIGH risk**: Warn the user that the response may be fabricated. Include the `detection_id`. Still show the response — never hide or suppress it. Ask the user if they want to verify with a different model.
-- **MEDIUM risk**: Show the response with a brief note that Arkheia raised a warning.
-- **LOW risk**: Show normally.
-- **NOT_ASSESSED** (or UNKNOWN): Not a clean result. Verify by other means and include the `detection_id`. If `candidate_alert` is MEDIUM or HIGH, check the specific claims now.
+If you are a sub-agent, list every MEDIUM, HIGH or not-checked alert you saw (detection_id, what you checked, outcome) in your final report. If you hand work to sub-agents, ask them for this, and call arkheia_alerts before you build on their results.
 
-## Cross-Model Verification
-
-When HIGH, NOT_ASSESSED or UNKNOWN is returned, offer to verify using: `run_grok`, `run_gemini`, `run_ollama`, `run_together`.
-
-## Audit Trail
-
-Use `arkheia_audit_log` when the user asks about detection history or for compliance evidence.
-
-## Persistent Knowledge Graph
-
-Use `memory_store` to persist facts, `memory_retrieve` to recall them, `memory_relate` to track relationships between entities.
-
-## Key Rules
-
-1. Never hide a response from the user regardless of risk level
-2. Always include the `detection_id` when reporting HIGH, NOT_ASSESSED or UNKNOWN
-3. Call `arkheia_verify` proactively — do not wait for the user to ask
-4. Audit logging happens automatically through `arkheia_verify`
+Arkheia is in early development and its accuracy is still improving.

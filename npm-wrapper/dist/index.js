@@ -47,6 +47,12 @@ const providers_js_1 = require("./providers.js");
 const feedback_js_1 = require("./feedback.js");
 const assessment_js_1 = require("./assessment.js");
 const hosted_together_js_1 = require("./hosted-together.js");
+const guidance_js_1 = require("./guidance.js");
+const ledger_js_1 = require("./ledger.js");
+const selfhost_js_1 = require("./selfhost.js");
+const alerts_cli_js_1 = require("./alerts-cli.js");
+const setup_agent_js_1 = require("./setup-agent.js");
+const endpoint_cli_js_1 = require("./endpoint-cli.js");
 const memory_js_1 = require("./memory.js");
 // ---------------------------------------------------------------------------
 // Config Loading
@@ -83,7 +89,15 @@ function checkCRLF() {
 // Helpers
 // ---------------------------------------------------------------------------
 function wrapResult(result) {
-    return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    // run_* results carry an arkheia block: note an alert in the shared ledger, and point at earlier open ones.
+    if (result && typeof result === "object" && result.arkheia && typeof result.arkheia === "object")
+        (0, ledger_js_1.recordAlert)(result.arkheia, result.model);
+    let out = (0, guidance_js_1.withNextStep)(result);
+    if (out && typeof out.next_step === "string") {
+        const id = out.arkheia?.detection_id;
+        out = { ...out, next_step: out.next_step + (0, ledger_js_1.nagText)(typeof id === "string" ? id : undefined) };
+    }
+    return { content: [{ type: "text", text: JSON.stringify(out) }] };
 }
 function handleError(toolName, e) {
     if (e instanceof tool_registry_js_1.PolicyViolation) {
@@ -95,7 +109,7 @@ function handleError(toolName, e) {
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
-const CURRENT_VERSION = "1.3.1";
+const CURRENT_VERSION = "1.4.0";
 async function checkForUpdate() {
     // Check once per day — skip if checked recently
     const markerPath = path.join(os.homedir(), '.arkheia', '.update-check');
@@ -137,6 +151,16 @@ async function main() {
         execSync(`node "${setupScript}"`, { stdio: 'inherit', env: process.env });
         process.exit(0);
     }
+    // `endpoint set|list|remove`: save or inspect your own server, then exit (no MCP server is started).
+    if (process.argv[2] === "alerts") {
+        process.exit(await (0, alerts_cli_js_1.runAlertsCli)(process.argv.slice(3)));
+    }
+    if (process.argv[2] === "setup-agent") {
+        process.exit(await (0, setup_agent_js_1.runSetupAgent)(process.argv.slice(3)));
+    }
+    if (process.argv[2] === "endpoint") {
+        process.exit(await (0, endpoint_cli_js_1.runEndpointCli)(process.argv.slice(3)));
+    }
     loadConfig();
     checkCRLF();
     // Opt-in only: the check writes ~/.arkheia/.update-check, and a default run must change nothing in the user's
@@ -154,12 +178,13 @@ async function main() {
     const egress = (0, egress_js_1.applyEgress)(process.env);
     const proxy = new proxy_client_js_1.ProxyClient(ARKHEIA_PROXY_URL, 10.0, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
     const feedback = new feedback_js_1.FeedbackClient(ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY);
-    const server = new mcp_js_1.McpServer({ name: "arkheia-trust", version: "1.3.1" });
+    const server = new mcp_js_1.McpServer({ name: "arkheia-trust", version: "1.4.0" }, { instructions: guidance_js_1.SERVER_INSTRUCTIONS });
     // ── Detection & audit ──────────────────────────────────────────
     server.tool("arkheia_verify", "Verify whether an AI response shows signs of fabrication. Call this on EVERY model response before acting on it. Risk guidance: HIGH = warn the user this response may be fabricated and include the detection_id, but still show them the response with the warning. MEDIUM = show with a brief note that Arkheia raised a warning. LOW = show normally (LOW only ever appears with assessed: true). NOT_ASSESSED -- detection could not score this response. It is not a clean result. Verify by other means; not_assessed_reason says why. candidate_alert -- an unqualified warning on a response we could not properly assess. Treat MEDIUM or HIGH here as a reason to check the specific claims now. Never hide or suppress a response — always surface it to the user with the appropriate risk context. When the result says reportable: true, its detection_id can be passed to arkheia_report to say whether the checked response was really right or wrong. When it says reportable: false (a locally checked result), use arkheia_feedback instead.", { prompt: zod_1.z.string(), response: zod_1.z.string(), model: zod_1.z.string() }, async ({ prompt, response, model }) => {
         try {
             (0, tool_registry_js_1.check)("arkheia_verify");
             const result = await proxy.verify(prompt, response, model);
+            (0, ledger_js_1.recordAlert)(result, model);
             return wrapResult((0, feedback_js_1.withReportability)(result));
         }
         catch (e) {
@@ -198,10 +223,24 @@ async function main() {
             return feedbackError("arkheia_feedback", e);
         }
     });
+    server.tool("arkheia_alerts", "List the Arkheia alerts (MEDIUM, HIGH, or not checked with a warning) from the last 24 hours that nobody has reported on yet, including ones seen by sub-agents. Call it before you build on work that sub-agents did. Returns each alert's detection_id, model, risk and age. Report on each with arkheia_report once you have checked it.", {}, async () => {
+        try {
+            (0, tool_registry_js_1.check)("arkheia_alerts");
+            const now = Date.now();
+            const alerts = (0, ledger_js_1.unresolvedAlerts)(now).map((a) => ({ detection_id: a.detection_id, model: a.model, risk: a.risk, age: (0, ledger_js_1.ageText)(a.at, now) }));
+            return wrapResult({ count: alerts.length, alerts });
+        }
+        catch (e) {
+            return handleError("arkheia_alerts", e);
+        }
+    });
     server.tool("arkheia_report", "Say whether a response that arkheia_verify checked was really wrong or fine. Pass the detection_id field from that arkheia_verify result, only when the result says reportable: true; a locally checked result cannot be reported, so use arkheia_feedback for it. outcome 'wrong' means the model's response was fabricated or incorrect, 'fine' means it was correct; this grades the model's response, not Arkheia's score. Give one line of evidence if you checked, and reporter_kind 'human' only when the user is reporting. One report per detection; success is reported only when the service returns a report_id. If the result is 'unknown' or says a report already exists, check arkheia_reports (action list) instead of sending again.", feedback_js_1.reportShape, async (args) => {
         try {
             (0, tool_registry_js_1.check)("arkheia_report");
-            return wrapFeedback(await feedback.send_report(args));
+            const rep = await feedback.send_report(args);
+            if (rep?.recorded === true)
+                (0, ledger_js_1.recordResolution)(args.detection_id, args.outcome);
+            return wrapFeedback(rep);
         }
         catch (e) {
             return feedbackError("arkheia_report", e);
@@ -277,6 +316,15 @@ async function main() {
         }
         catch (e) {
             return handleError("run_together", e);
+        }
+    });
+    server.tool("run_endpoint", "Call your own DeepSeek V4.1 Flash server (saved once with `mcp-server endpoint set`) from this machine and check the reply through Arkheia. Only DeepSeek V4.1 Flash (deepseek-ai/DeepSeek-V4.1-Flash-1214) is supported for now, and coding work should pass mode \"code\" to be checked. Arkheia receives the reply, its token log-probabilities and token counts; your server key stays on your machine and goes only to your server. Results from your own server are labelled unconfirmed (host_confirmation) until they are confirmed. This is early development and accuracy is still improving. A reply that could not be checked is returned NOT_ASSESSED, never LOW. Needs ARKHEIA_API_KEY. When the result says reportable: true, its detection_id can be passed to arkheia_report.", { prompt: zod_1.z.string(), model: zod_1.z.string().default("deepseek-ai/DeepSeek-V4.1-Flash-1214"), mode: zod_1.z.enum(["code"]).optional() }, async ({ prompt, model, mode }) => {
+        try {
+            (0, tool_registry_js_1.check)("run_endpoint");
+            return wrapResult(await (0, selfhost_js_1.run_endpoint)(prompt, model, mode, ARKHEIA_HOSTED_URL, ARKHEIA_API_KEY));
+        }
+        catch (e) {
+            return handleError("run_endpoint", e);
         }
     });
     // ── Memory / Knowledge Graph ───────────────────────────────────

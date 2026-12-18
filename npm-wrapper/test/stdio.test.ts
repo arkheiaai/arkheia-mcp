@@ -34,7 +34,7 @@ test("built server over stdio: fallback verify, tools/list and feedback, with no
         for (const t of ["arkheia_verify", "arkheia_feedback", "arkheia_report", "arkheia_reports"]) {
             assert.ok(tools.includes(t), `tools/list has ${t}`);
         }
-        assert.equal(tools.length, 12);
+        assert.equal(tools.length, 14);
 
         // local proxy "down" -> falls back to hosted: the path that used to log to stdout
         const v: any = await client.callTool({ name: "arkheia_verify", arguments: { prompt: "p", response: "r", model: "m" } });
@@ -195,6 +195,8 @@ test("run_together: DeepSeek V4.1 Flash goes via the hosted route with no separa
         assert.equal(hb.arkheia.risk_level, "LOW");
         assert.equal(hb.arkheia.detection_id, "det_0123456789abcdef");
         assert.equal(hb.arkheia.reportable, true);
+        assert.match(hb.next_step, /Carry on.*arkheia_report with detection_id det_0123456789abcdef/);
+        assert.match(client.getInstructions() ?? "", /Investigating HIGH alert before I rely on that output\./);
         assert.deepEqual(log(), ["https://hosted.example.test/v1/chat/completions"], "one hosted call, no separate verify, no direct Together call");
 
         const o: any = await client.callTool({ name: "run_together", arguments: { prompt: "p", model: "moonshotai/Kimi-K2.5" } });
@@ -204,5 +206,19 @@ test("run_together: DeepSeek V4.1 Flash goes via the hosted route with no separa
         const rest = log().slice(1);
         assert.ok(rest[0].startsWith("https://api.together.xyz/"), "direct to Together");
         assert.ok(rest.some((u) => u.endsWith("/v1/detect")), "text verify still called");
+    });
+});
+
+test("alert ledger over stdio: arkheia_alerts lists a sub-agent's open alert and next_step points at it", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "arkheia-ledger-"));
+    fs.mkdirSync(path.join(home, ".arkheia"));
+    fs.writeFileSync(path.join(home, ".arkheia", "alerts.jsonl"),
+        JSON.stringify({ detection_id: "det_sub1", model: "some/model", risk: "HIGH", at: new Date(Date.now() - 60000).toISOString(), resolved: false }) + "\n");
+    await withServer({ HOME: home, TOGETHER_API_KEY: "tg_DUMMYDUMMYDUMMY00" }, async (client) => {
+        const a: any = await client.callTool({ name: "arkheia_alerts", arguments: {} });
+        const ab = JSON.parse(a.content[0].text);
+        assert.equal(ab.count, 1); assert.equal(ab.alerts[0].detection_id, "det_sub1"); assert.equal(ab.alerts[0].risk, "HIGH");
+        const h: any = await client.callTool({ name: "run_together", arguments: { prompt: "p", model: "deepseek-ai/DeepSeek-V4.1-Flash-1214", mode: "code" } });
+        assert.match(JSON.parse(h.content[0].text).next_step, /1 earlier alert is still unresolved: det_sub1; check it before building on that work\./);
     });
 });
