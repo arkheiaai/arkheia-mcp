@@ -177,6 +177,22 @@ Setup sends your server one small coding request and tells you plainly whether r
 
 `endpoint list` shows what is saved; `endpoint remove --model ID` deletes an entry.
 
+## Your agent investigates alerts
+
+Arkheia works best when your agent treats a warning like a colleague would: notice it, look into it, say what it found, and report back. Three things make that happen.
+
+1. **Automatic instructions.** When your agent connects, the server hands it a short set of instructions (no file edits). LOW: carry on. MEDIUM: check the claims that matter first. HIGH: no commit, merge, deploy or send on that reply until its claims are checked against sources. Not checked, or from an unconfirmed host: not a clean result. The agent says what it is doing as it goes, and reports what it found with `arkheia_report`.
+2. **A `next_step` on every result.** Each result from the `run_*` tools carries one plain sentence saying what to do next, naming `arkheia_report` and the `detection_id`. This works even in clients that ignore server instructions.
+3. **Optional: add the same protocol to your agent's instructions file.** Nothing is changed unless you ask:
+
+```
+npx @arkheia/mcp-server setup-agent --print      # show the text, change nothing
+npx @arkheia/mcp-server setup-agent               # show it, ask y/N, then add it
+npx @arkheia/mcp-server setup-agent --file GEMINI.md --yes
+```
+
+It edits one file (`CLAUDE.md` if present, otherwise `AGENTS.md`; `GEMINI.md` with `--file`), only between `<!-- arkheia:begin -->` and `<!-- arkheia:end -->`, keeps a `.bak`, and running it again replaces the block rather than adding another. Installing the package still changes nothing. Arkheia is in early development and accuracy is still improving.
+
 ## MCP Tools
 
 | Tool | Description |
