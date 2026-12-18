@@ -16,6 +16,10 @@ globalThis.fetch = async (url, init) => {
         if (finish === "error") return json(500, { error: "boom" });
         return json(200, { choices: [{ message: { content: "provider answer" }, finish_reason: finish === "length" ? "length" : "stop" }] });
     }
+    if (url.endsWith("/v1/chat/completions")) { // the hosted route for DeepSeek V4.1 Flash
+        return json(200, { choices: [{ message: { content: "hosted answer" }, finish_reason: "stop" }],
+            arkheia: { risk: "LOW", assessed: true, detection_id: DID, not_assessed_reason: null, evidence_depth_limited: false, candidate_alert: null } });
+    }
     if (url.startsWith("https://generativelanguage.googleapis.com/")) {
         if (finish === "error") return json(500, { error: "boom" });
         return json(200, { candidates: [{ content: { parts: [{ text: "provider answer" }] }, finishReason: finish === "length" ? "MAX_TOKENS" : "STOP" }] });
