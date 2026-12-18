@@ -57,7 +57,7 @@ function failed(model, prompt, error, note) {
  * What is sent to Arkheia: the reply, its token log-probabilities and token counts. The server key never leaves
  * this machine except to the server's own address. Anything missing or wrong is reported as not checked, never LOW.
  */
-async function run_endpoint(prompt, model, mode, hostedUrl, arkheiaKey, endpoints, maxTokens = 2048) {
+async function run_endpoint(prompt, model, mode, hostedUrl, arkheiaKey, endpoints, maxTokens = endpoints_js_1.RUN_MAX_TOKENS) {
     if ((0, providers_js_1.modelNameError)(model, false))
         return failed("", prompt, "invalid_model_name", "not_checked_invalid_model_name");
     if (!isSelfhostModel(model)) {

@@ -1,7 +1,7 @@
 import * as crypto from 'crypto';
 import { applyAssessment, assessmentFromDetector, finishFromOpenAICompatible, notAssessed } from './assessment.js';
 import { isArkheiaHostedOrigin, isSecureHostedUrl } from './egress.js';
-import { callEndpoint, loadEndpoints, SELFHOST_MODELS, type EndpointEntry } from './endpoints.js';
+import { callEndpoint, loadEndpoints, RUN_MAX_TOKENS, SELFHOST_MODELS, type EndpointEntry } from './endpoints.js';
 import { withReportability } from './feedback.js';
 import { modelNameError } from './providers.js';
 
@@ -31,7 +31,7 @@ export async function run_endpoint(
     hostedUrl: string,
     arkheiaKey: string | undefined,
     endpoints?: Record<string, EndpointEntry>,
-    maxTokens: number = 2048,
+    maxTokens: number = RUN_MAX_TOKENS,
 ): Promise<Record<string, any>> {
     if (modelNameError(model, false)) return failed("", prompt, "invalid_model_name", "not_checked_invalid_model_name");
     if (!isSelfhostModel(model)) {

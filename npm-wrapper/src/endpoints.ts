@@ -15,6 +15,8 @@ import { modelNameError } from './providers.js';
 export const SELFHOST_MODELS: readonly string[] = ["deepseek-ai/DeepSeek-V4.1-Flash-1214"];
 
 export const MIN_LOGPROBS = 20;
+export const PROBE_MAX_TOKENS = 4096;
+export const RUN_MAX_TOKENS = 8192;
 export const PROBE_PROMPT = "Write a Python function add(a, b) that returns the sum of two numbers.";
 
 export type EndpointEntry = {
@@ -171,10 +173,14 @@ export async function callEndpoint(entry: EndpointEntry, prompt: string, maxToke
     }
     const choice = data?.choices?.[0];
     const content = choice?.message?.content;
-    if (typeof content !== "string" || !content.trim()) return { ok: false, code: "empty_reply", plain: "the server returned no reply text" };
+    if (typeof content !== "string" || !content.trim()) {
+        if (choice?.finish_reason === "length") return { ok: false, code: "ran_out_of_room", plain: "the test reply ran out of room; the server may cap output" };
+        return { ok: false, code: "empty_reply", plain: "the server returned no reply text" };
+    }
     const named = data?.model;
     if (typeof named === "string" && named.trim().toLowerCase() !== entry.model.toLowerCase()) {
-        return { ok: false, code: "wrong_model", plain: "the server answered as a different model than the one you named" };
+        const shown = named.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 100);
+        return { ok: false, code: "wrong_model", plain: `This server reports model ${shown}; re-run endpoint set with --server-model ${shown}` };
     }
     const lp = choice?.logprobs?.content;
     if (!Array.isArray(lp) || lp.length < MIN_LOGPROBS) {
@@ -191,7 +197,7 @@ export type ProbeResult = { probe: "pass" | "fail"; reason: string };
 
 /** One small coding request; passes only when the server can give everything a check needs. */
 export async function probeEndpoint(entry: EndpointEntry): Promise<ProbeResult> {
-    const r = await callEndpoint(entry, PROBE_PROMPT, 1024, 120_000);
+    const r = await callEndpoint(entry, PROBE_PROMPT, PROBE_MAX_TOKENS, 120_000);
     if (r.ok) return { probe: "pass", reason: "ok" };
     return { probe: "fail", reason: r.plain };
 }

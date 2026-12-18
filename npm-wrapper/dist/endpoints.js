@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PROBE_PROMPT = exports.MIN_LOGPROBS = exports.SELFHOST_MODELS = void 0;
+exports.PROBE_PROMPT = exports.RUN_MAX_TOKENS = exports.PROBE_MAX_TOKENS = exports.MIN_LOGPROBS = exports.SELFHOST_MODELS = void 0;
 exports.configPath = configPath;
 exports.validateEntry = validateEntry;
 exports.loadEndpoints = loadEndpoints;
@@ -55,6 +55,8 @@ const providers_js_1 = require("./providers.js");
 /** DeepSeek V4.1 Flash is the only model supported on your own server for now. */
 exports.SELFHOST_MODELS = ["deepseek-ai/DeepSeek-V4.1-Flash-1214"];
 exports.MIN_LOGPROBS = 20;
+exports.PROBE_MAX_TOKENS = 4096;
+exports.RUN_MAX_TOKENS = 8192;
 exports.PROBE_PROMPT = "Write a Python function add(a, b) that returns the sum of two numbers.";
 const KEY_ENV_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
 const SERVER_MODEL_PATTERN = /^[A-Za-z0-9_.:/@+-]{1,200}$/;
@@ -218,11 +220,15 @@ async function callEndpoint(entry, prompt, maxTokens, timeoutMs) {
     }
     const choice = data?.choices?.[0];
     const content = choice?.message?.content;
-    if (typeof content !== "string" || !content.trim())
+    if (typeof content !== "string" || !content.trim()) {
+        if (choice?.finish_reason === "length")
+            return { ok: false, code: "ran_out_of_room", plain: "the test reply ran out of room; the server may cap output" };
         return { ok: false, code: "empty_reply", plain: "the server returned no reply text" };
+    }
     const named = data?.model;
     if (typeof named === "string" && named.trim().toLowerCase() !== entry.model.toLowerCase()) {
-        return { ok: false, code: "wrong_model", plain: "the server answered as a different model than the one you named" };
+        const shown = named.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 100);
+        return { ok: false, code: "wrong_model", plain: `This server reports model ${shown}; re-run endpoint set with --server-model ${shown}` };
     }
     const lp = choice?.logprobs?.content;
     if (!Array.isArray(lp) || lp.length < exports.MIN_LOGPROBS) {
@@ -238,7 +244,7 @@ async function callEndpoint(entry, prompt, maxTokens, timeoutMs) {
 }
 /** One small coding request; passes only when the server can give everything a check needs. */
 async function probeEndpoint(entry) {
-    const r = await callEndpoint(entry, exports.PROBE_PROMPT, 1024, 120_000);
+    const r = await callEndpoint(entry, exports.PROBE_PROMPT, exports.PROBE_MAX_TOKENS, 120_000);
     if (r.ok)
         return { probe: "pass", reason: "ok" };
     return { probe: "fail", reason: r.plain };

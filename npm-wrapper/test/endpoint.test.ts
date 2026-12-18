@@ -109,7 +109,7 @@ test("probe passes on a full reply and sends the exact request with the key only
     assert.equal(seen[0].init.headers.Authorization, `Bearer ${MYKEY}`);
     const body = JSON.parse(seen[0].init.body);
     assert.equal(body.model, "dsv4-flash"); assert.equal(body.logprobs, true); assert.equal(body.top_logprobs, 5);
-    assert.equal(body.stream, false); assert.ok(body.max_tokens > 0 && body.max_tokens <= 2048);
+    assert.equal(body.stream, false); assert.ok(body.max_tokens === 4096);
 });
 
 test("probe fails with a plain reason for each missing thing", async () => {
@@ -120,7 +120,8 @@ test("probe fails with a plain reason for each missing thing", async () => {
         ["negative reasoning", () => json(completion({ usage: { completion_tokens: 5, completion_tokens_details: { reasoning_tokens: -1 } } })), /thinking-token/],
         ["no completion count", () => json(completion({ usage: { completion_tokens_details: { reasoning_tokens: 3 } } })), /completion-token/],
         ["empty content", () => json(completion({ choices: [{ message: { content: " " }, logprobs: { content: lps(30) } }] })), /no reply text/],
-        ["wrong model", () => json(completion({ model: "something-else" })), /different model/],
+        ["wrong model", () => json(completion({ model: "something-else" })), /reports model something-else; re-run endpoint set with --server-model something-else/],
+        ["ran out", () => json(completion({ choices: [{ message: { content: "" }, finish_reason: "length", logprobs: { content: lps(30) } }] })), /ran out of room; the server may cap output/],
         ["http 500", () => json({ error: MYKEY }, 500), /HTTP 500/],
         ["http 401", () => json({}, 401), /did not accept the key/],
     ];
@@ -209,6 +210,7 @@ test("run_endpoint happy path: exact detect request, headers, keys go only to th
     assert.equal(det.init.redirect, "error");
     assert.deepEqual(det.init.headers, { "Content-Type": "application/json", "x-arkheia-key": ARK, "X-Arkheia-Served-By": "selfhost-openai", "X-Arkheia-Mode": "code" });
     assert.ok(!JSON.stringify(det.init).includes(MYKEY), "the server key never goes to Arkheia");
+    assert.equal(JSON.parse(ep.init.body).max_tokens, 8192);
     assert.deepEqual(JSON.parse(det.init.body), {
         model: MODEL, response: "def add(a, b):\n    return a + b", logprobs: lps(25),
         signals: { reasoning_tokens: 12, completion_tokens: 40 },
@@ -279,4 +281,11 @@ test("run_endpoint refuses other models, a missing endpoint, a missing Arkheia k
         assert.equal(arkEp.arkheia.assessed, false);
     });
     assert.equal(seen.length, 0);
+});
+
+test("wrong-model message sanitises the reported name", async () => {
+    const { r } = await probeWith(() => json(completion({ model: "bad\u0007\nname" + "x".repeat(200) })));
+    assert.equal(r.probe, "fail");
+    const m = r.reason.match(/reports model (\S+);/)!;
+    assert.ok(m[1].length <= 100 && /^[\x20-\x7e]+$/.test(r.reason));
 });
