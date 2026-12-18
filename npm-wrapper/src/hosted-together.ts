@@ -102,6 +102,8 @@ export async function run_together_hosted(
         } else {
             arkheia = applyAssessment({ ...safeMeta(block), source: "hosted" }, assessmentFromDetector(block, "risk"));
         }
+        // No public surface carries a confidence number; the hosted proxy sends none.
+        delete (arkheia as any).confidence;
         return { ...base, arkheia: withReportability(arkheia) };
     } catch (e: any) {
         clearTimeout(timeoutId);
