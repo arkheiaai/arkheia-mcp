@@ -1,4 +1,4 @@
-// Dedicated apply_patch hook text from Codex rust-v0.178.0. This module only
+// Dedicated apply_patch hook text from the rust-v0.178.0 CLI release. This module only
 // corroborates an already-paired completion. It never applies or reads a patch.
 type Hunk = {
     status: "A" | "M" | "D";
@@ -40,7 +40,7 @@ function parsePatch(command: string): { environmentId?: string; hunks: Hunk[] } 
     // An update can start with an implicit chunk. Each explicit chunk needs a line.
     let chunk: "none" | "empty" | "lines" | "eof" = "none";
     for (const line of lines.slice(1, -1)) {
-        // Indented markers inside an update are literal context lines in Codex.
+        // Indented markers inside an update are literal context lines.
         const marker = hunk?.status === "M" ? trimEnd(line) : trim(line);
         const header = headers.find(([prefix]) => marker.startsWith(prefix));
         if (header) {
