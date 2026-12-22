@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { observeAppliedPatch, type PatchObservation } from "./codex-patch.js";
 
-type SessionStart = {
+export type SessionStart = {
     session_id: string;
     model: string;
     source: string;
@@ -24,7 +24,7 @@ type ToolIdentity = TurnEvent & {
 type ToolPre = ToolIdentity & { hook_event_name: "PreToolUse"; tool_input: unknown };
 type ToolPost = ToolIdentity & { hook_event_name: "PostToolUse"; tool_input: unknown; tool_response: unknown };
 
-type HookEvent = ToolPre | ToolPost
+export type HookEvent = ToolPre | ToolPost
     | (TurnEvent & { hook_event_name: "UserPromptSubmit"; prompt: string })
     | (TurnEvent & { hook_event_name: "Stop" | "SubagentStart" | "SubagentStop" })
     | { session_id: string; hook_event_name: "PreCompact" | "Interrupt" | "SessionEnd" };
@@ -75,7 +75,15 @@ function appliedPatch(call: Call, response: unknown): PatchObservation | undefin
     if (patch?.environmentId === undefined) return patch;
 }
 
-function finishTurn(turn: Turn): CodexPatchTurn {
+export type Observation =
+    | { kind: "output"; text: string }
+    | { kind: "uncertain"; command?: string }
+    | { kind: "write"; toolUseId: string; patch: PatchObservation };
+
+type Observer = (prompt: string, observations: Observation[]) => void;
+
+function finishTurn(turn: Turn, observe?: Observer): CodexPatchTurn {
+    const observations: Observation[] = [];
     if (turn.hasSubagent) return notChecked(turn.id, "subagent-activity");
 
     const children = new Map<string, Completion>();
@@ -112,6 +120,7 @@ function finishTurn(turn: Turn): CodexPatchTurn {
             if (call.tool_name === "apply_patch") {
                 // The pinned hook cannot distinguish a failed edit from a missing success callback.
                 // Keep the edit in coverage without using its input as evidence of shown lines.
+                observations.push({ kind: "uncertain", command: command(call.input) });
                 unassessedEdits++;
                 continue;
             }
@@ -123,7 +132,13 @@ function finishTurn(turn: Turn): CodexPatchTurn {
         }
 
         lastCompletion = completion.order;
-        if (call.tool_name === "Bash") continue;
+        if (call.tool_name === "Bash") {
+            if (completion.kind === "post" && !children.has(id)) {
+                if (typeof completion.response !== "string") return notChecked(turn.id, "unsupported-tool");
+                observations.push({ kind: "output", text: completion.response });
+            }
+            continue;
+        }
         if (call.tool_name !== "apply_patch") return notChecked(turn.id, "unsupported-tool");
         if (completion.kind === "failure") {
             failedEdits++;
@@ -132,7 +147,11 @@ function finishTurn(turn: Turn): CodexPatchTurn {
         const patch = appliedPatch(call, completion.response);
         if (!patch) return notChecked(turn.id, "unverified-patch");
         patches.push({ toolUseId: id, patch });
+        observations.push({ kind: "write", toolUseId: id, patch });
+        observations.push({ kind: "output", text: completion.response as string });
     }
+    // Do not expose any candidate before checking the entire turn.
+    observe?.(turn.prompt, observations);
     return { turnId: turn.id, status: "observed", patches, failedEdits, unassessedEdits };
 }
 
@@ -144,7 +163,7 @@ export class CodexPatchSession {
     private turn?: Turn;
     private unavailable?: Unavailable;
 
-    constructor(start: SessionStart, approvedModel: string) {
+    constructor(start: SessionStart, approvedModel: string, private readonly observe?: Observer) {
         this.sessionId = start.session_id;
         this.model = start.model;
         if (!start.session_id || !approvedModel || start.model !== approvedModel
@@ -206,7 +225,7 @@ export class CodexPatchSession {
             case "Stop": {
                 const turn = this.turn;
                 this.turn = undefined;
-                const result = finishTurn(turn);
+                const result = finishTurn(turn, this.observe);
                 // Turn-level failures can invalidate history beyond one edit.
                 if (result.status === "not-checked") this.suspend("incomplete-history");
                 return result;
