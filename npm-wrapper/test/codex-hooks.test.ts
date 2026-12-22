@@ -31,9 +31,9 @@ function completedEdit(state: CodexPatchSession, id: string, toolId = "patch") {
     assert.equal(state.accept(post(before)), undefined);
 }
 
-function expectPatch(state: CodexPatchSession, turnId: string, toolId = "patch", failedEdits = 0) {
+function expectPatch(state: CodexPatchSession, turnId: string, toolId = "patch", failedEdits = 0, unassessedEdits = 0) {
     assert.deepEqual(state.accept(stop(turnId)), {
-        status: "observed", turnId, failedEdits,
+        status: "observed", turnId, failedEdits, unassessedEdits,
         patches: [{ toolUseId: toolId, patch: { environmentId: undefined, shown: [], addedPython: ["def example(): pass"] } }],
     });
 }
@@ -53,16 +53,56 @@ test("skips a positively identified failure and preserves same-turn and later ed
     expectPatch(state, "two", "failed-patch");
 });
 
-test("withholds a pre-only turn and marks dependent history incomplete without claiming delivery loss", () => {
+test("counts each pre-only edit once and keeps paired edits in order across turns", () => {
     const state = session();
     state.accept(prompt("one"));
-    state.accept(pre("one", "pre-only"));
-    completedEdit(state, "one");
-    assert.deepEqual(state.accept(stop("one")), { status: "not-checked", turnId: "one", reason: "unpaired-tool" });
+    const missing = pre("one", "missing-before");
+    state.accept({ ...missing, tool_input: { command: missing.tool_input.command.replace("example", "unseen") } });
+    completedEdit(state, "one", "first-paired");
+    const retry = pre("one", "missing-between");
+    state.accept(retry);
+    state.accept(retry);
+    completedEdit(state, "one", "second-paired");
+    state.accept(pre("one", "missing-after"));
+    const first = state.accept(stop("one"));
+    assert.equal(first?.status, "observed");
+    assert.equal(first.unassessedEdits, 3);
+    assert.equal(first.failedEdits, 0);
+    assert.deepEqual(first.patches, ["first-paired", "second-paired"].map(toolUseId => ({
+        toolUseId, patch: { environmentId: undefined, shown: [], addedPython: ["def example(): pass"] },
+    })));
 
     state.accept(prompt("two"));
     completedEdit(state, "two");
-    assert.deepEqual(state.accept(stop("two")), { status: "not-checked", turnId: "two", reason: "incomplete-history" });
+    const second = state.accept(stop("two"));
+    assert.equal(second?.status, "observed");
+    assert.equal(second.unassessedEdits, 0);
+    assert.deepEqual(second.patches.map(({ toolUseId }) => toolUseId), ["patch"]);
+    const checked = first.patches.length + second.patches.length;
+    assert.equal(checked / (checked + first.unassessedEdits + second.unassessedEdits), 3 / 6);
+});
+
+test("losing a success callback removes the edit and its definition from later history inputs", () => {
+    const definition = "def example(): pass";
+    for (const deliverPost of [true, false]) {
+        const state = session();
+        state.accept(prompt("one"));
+        const before = pre("one", "first-write");
+        state.accept(before);
+        if (deliverPost) state.accept(post(before));
+        const first = state.accept(stop("one"));
+        assert.equal(first?.status, "observed");
+        assert.equal(first.unassessedEdits, deliverPost ? 0 : 1);
+        const retained = first.patches.flatMap(({ patch }) => [...patch.shown, ...patch.addedPython]);
+        assert.deepEqual(retained, deliverPost ? [definition] : []);
+
+        state.accept(prompt("two"));
+        completedEdit(state, "two", "later-write");
+        const second = state.accept(stop("two"));
+        assert.equal(second?.status, "observed");
+        assert.deepEqual(second.patches.flatMap(({ patch }) => patch.addedPython), [definition]);
+        assert.deepEqual(second.patches.flatMap(({ patch }) => patch.shown), []);
+    }
 });
 
 test("excludes the intercepted shell child and accepts a later dedicated pair", () => {
@@ -164,7 +204,9 @@ test("child and foreign-session callbacks cannot complete a root tool call", () 
     const before = pre("one", "patch");
     state.accept(before);
     state.accept({ ...post(before), session_id: "another-session" });
-    assert.deepEqual(state.accept(stop("one")), { status: "not-checked", turnId: "one", reason: "unpaired-tool" });
+    assert.deepEqual(state.accept(stop("one")), {
+        status: "observed", turnId: "one", patches: [], failedEdits: 0, unassessedEdits: 1,
+    });
 
     const other = session();
     other.accept(prompt("two"));

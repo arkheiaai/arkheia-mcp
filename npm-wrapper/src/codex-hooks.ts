@@ -47,7 +47,12 @@ type NotChecked = Unavailable | "subagent-activity"
 
 export type CodexPatchTurn = { turnId: string } & (
     { status: "not-checked"; reason: NotChecked }
-    | { status: "observed"; patches: Array<{ toolUseId: string; patch: PatchObservation }>; failedEdits: number }
+    | {
+        status: "observed";
+        patches: Array<{ toolUseId: string; patch: PatchObservation }>;
+        failedEdits: number;
+        unassessedEdits: number;
+    }
 );
 
 function command(input: unknown): string | undefined {
@@ -96,6 +101,7 @@ function finishTurn(turn: Turn): CodexPatchTurn {
 
     const patches = [];
     let failedEdits = 0;
+    let unassessedEdits = 0;
     let lastCompletion = 0;
     for (const [id, call] of turn.calls) {
         if (call.parent_tool_use_id !== undefined) continue;
@@ -103,6 +109,12 @@ function finishTurn(turn: Turn): CodexPatchTurn {
 
         const completion = call.completion;
         if (!completion) {
+            if (call.tool_name === "apply_patch") {
+                // The pinned hook cannot distinguish a failed edit from a missing success callback.
+                // Keep the edit in coverage without using its input as evidence of shown lines.
+                unassessedEdits++;
+                continue;
+            }
             // The pinned shell interceptor omits the Bash post when its distinct child succeeds.
             const child = children.get(id);
             if (child?.kind !== "post") return notChecked(turn.id, "unpaired-tool");
@@ -121,7 +133,7 @@ function finishTurn(turn: Turn): CodexPatchTurn {
         if (!patch) return notChecked(turn.id, "unverified-patch");
         patches.push({ toolUseId: id, patch });
     }
-    return { turnId: turn.id, status: "observed", patches, failedEdits };
+    return { turnId: turn.id, status: "observed", patches, failedEdits, unassessedEdits };
 }
 
 /** In-memory state for one verified local hook stream. The caller owns trust and delivery. */
@@ -195,7 +207,7 @@ export class CodexPatchSession {
                 const turn = this.turn;
                 this.turn = undefined;
                 const result = finishTurn(turn);
-                // An ambiguous outcome may have changed shown history. A verified failure cannot add a patch.
+                // Turn-level failures can invalidate history beyond one edit.
                 if (result.status === "not-checked") this.suspend("incomplete-history");
                 return result;
             }
