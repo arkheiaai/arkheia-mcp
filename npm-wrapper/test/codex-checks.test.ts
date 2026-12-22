@@ -109,3 +109,21 @@ test("saturate only after measuring the entire write", () => {
     const code = Array.from({ length: 70 }, (_, i) => `def n${i}(): pass`);
     assert.deepEqual(new PatchHistory().measure("", [output("import n69\nn69()"), write(code)]), [counts(64, 64, 1)]);
 });
+
+test("accept exact Astra and Sol model IDs only, and never change model within a session", async () => {
+    for (const model of ["gpt-6.3-astra", "gpt-6.2-sol", "sol", "other", ""]) {
+        let calls = 0;
+        const checks = new CodexChecks({ ...start, model }, async counts => { calls++; return clear(counts); });
+        await checks.accept({ ...prompt("1"), model });
+        await complete(checks, { ...edit("1", "id", "def example(): pass"), model });
+        const first = await checks.accept({ ...stop("1"), model });
+        const expected = ["gpt-6.3-astra", "gpt-6.2-sol"].includes(model) ? 1 : 0;
+        assert.equal(first?.coverage.checked, expected);
+        assert.equal(calls, expected);
+        const switched = model === astraModel ? "gpt-6.2-sol" : astraModel;
+        await checks.accept({ ...prompt("2"), model: switched });
+        await complete(checks, { ...edit("2", "id", "def example(): pass"), model: switched });
+        assert.equal((await checks.accept({ ...stop("2"), model: switched }))?.coverage.checked, 0);
+        assert.equal(calls, expected);
+    }
+});

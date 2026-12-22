@@ -145,10 +145,10 @@ function finishTurn(turn: Turn, observe?: Observer): CodexPatchTurn {
             continue;
         }
         const patch = appliedPatch(call, completion.response);
-        if (!patch) return notChecked(turn.id, "unverified-patch");
+        if (!patch || typeof completion.response !== "string") return notChecked(turn.id, "unverified-patch");
         patches.push({ toolUseId: id, patch });
         observations.push({ kind: "write", toolUseId: id, patch });
-        observations.push({ kind: "output", text: completion.response as string });
+        observations.push({ kind: "output", text: completion.response });
     }
     // Do not expose any candidate before checking the entire turn.
     observe?.(turn.prompt, observations);

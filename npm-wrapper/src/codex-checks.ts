@@ -16,6 +16,10 @@ export type Report = {
 };
 
 export const astraModel = "gpt-6.3-astra";
+const approvedModels = new Set([astraModel, "gpt-6.2-sol"]);
+export function approvedModel(model: string): boolean {
+    return approvedModels.has(model);
+}
 
 /** Feed events serially. Results and coverage belong to this Stop only. */
 export class CodexChecks {
@@ -26,7 +30,7 @@ export class CodexChecks {
     private readonly excluded = new Map<string, Set<string>>();
 
     constructor(private readonly start: SessionStart, private readonly score: Scorer) {
-        this.session = new CodexPatchSession(start, astraModel, (prompt, events) => {
+        this.session = new CodexPatchSession(start, approvedModel(start.model) ? start.model : "", (prompt, events) => {
             this.measurements = this.history.measure(prompt, events);
         });
     }

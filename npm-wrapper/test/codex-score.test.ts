@@ -32,7 +32,9 @@ test("only the seven approved fields cross the fixed HTTPS boundary, with an ind
 test("reject mismatches, duplicate keys, unknown fields, oversized responses and invalid identifiers", () => {
     const value = reply("a");
     const json = JSON.stringify(value);
-    for (const text of [json.replace("{", '{"verdict":"LOW",'), json.replace("{", '{"verdi\\u0063t":"LOW",'),
+    for (const text of [
+        '{"request_id":"a","detection_id":"abc","verdict":"LOW","verdict":"MEDIUM"}',
+        '{"request_id":"a","detection_id":"abc","verdi\\u0063t":"LOW","verdict":"MEDIUM"}',
         json + " ".repeat(256), "null", "[]", ...[
             { request_id: "b" }, { verdict: "HIGH" }, { detection_id: "a\n" }, { detection_id: "a".repeat(65) },
             { detection_id: ["a"] }, { extra: "no" },
