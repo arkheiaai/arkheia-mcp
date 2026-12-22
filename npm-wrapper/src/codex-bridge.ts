@@ -8,6 +8,7 @@ import { hostedScorer } from "./codex-score.js";
 
 type Start = SessionStart & { hook_event_name: "SessionStart" };
 type Event = HookEvent | Start;
+type Suspension = "overlap" | "transport" | "timeout" | "oversize" | "invalid-event" | "identity" | "key-rejected";
 
 const eventNames = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart",
     "SubagentStop", "PreCompact", "Interrupt", "Stop", "SessionEnd"];
@@ -48,34 +49,38 @@ export async function startCodexBridge(options: SessionOptions) {
     let session: CodexChecks | undefined;
     let sessionId: string | undefined;
     let busy = false;
-    let lost = false;
+    let suspension: Suspension | undefined;
+    let deadline: AbortSignal | undefined;
     const sockets = new Set<Socket>();
 
-    function suspend() {
-        lost = true;
+    function suspend(reason: Suspension) {
+        suspension ??= reason;
         session?.deliveryLost();
         local.abort();
     }
 
     async function receive(event: Event): Promise<string | undefined> {
-        if (lost || signal.aborted) return unavailable;
+        if (signal.aborted) return unavailable;
         if (event.hook_event_name === "SessionStart") {
             if (session || !approvedModel(event.model) || event.source !== "startup" || event.agent_id !== undefined) {
-                suspend();
+                suspend("identity");
                 return unavailable;
             }
             sessionId = event.session_id;
             session = new CodexChecks(event, async counts => {
-                const result = await score(counts);
-                if (result.status === "unavailable" && result.reason === "key-rejected") suspend();
+                const result = await score(counts, deadline);
+                if (result.status === "unavailable" && result.reason === "key-rejected") suspend("key-rejected");
                 return result;
             });
             return;
         }
         if (!session || event.session_id !== sessionId) {
-            suspend();
+            suspend("identity");
             return unavailable;
         }
+        // Keep sequential admission, but reserve time for the hook reply. All
+        // remaining eligible edits count as unavailable when this budget expires.
+        if (event.hook_event_name === "Stop") deadline = AbortSignal.timeout(10000);
         const report = await session.accept(event);
         if (event.hook_event_name === "SessionEnd") {
             session = undefined;
@@ -83,7 +88,7 @@ export async function startCodexBridge(options: SessionOptions) {
             return;
         }
         if (report && event.hook_event_name === "Stop") {
-            if (signal.aborted && !lost) return unavailable;
+            if (options.active.aborted || (signal.aborted && !suspension)) return unavailable;
             options.record(event.turn_id, report);
             return describe(report);
         }
@@ -92,10 +97,10 @@ export async function startCodexBridge(options: SessionOptions) {
     const server = createServer({ allowHalfOpen: true }, socket => {
         sockets.add(socket);
         socket.on("close", () => sockets.delete(socket));
-        socket.on("error", suspend);
-        socket.setTimeout(14000, () => { suspend(); socket.destroy(); });
+        socket.on("error", () => suspend("transport"));
+        socket.setTimeout(14000, () => { suspend("timeout"); socket.destroy(); });
         if (busy || signal.aborted) {
-            suspend();
+            if (!signal.aborted) suspend("overlap");
             socket.end(JSON.stringify({ systemMessage: unavailable }));
             return;
         }
@@ -104,7 +109,7 @@ export async function startCodexBridge(options: SessionOptions) {
         let length = 0;
         socket.on("data", (chunk: Buffer) => {
             length += chunk.length;
-            if (length > 8 * 1024 * 1024) suspend();
+            if (length > 8 * 1024 * 1024) suspend("oversize");
             else chunks.push(chunk);
         });
         socket.on("end", async () => {
@@ -112,7 +117,7 @@ export async function startCodexBridge(options: SessionOptions) {
             try {
                 systemMessage = await receive(decode(Buffer.concat(chunks).toString("utf8")));
             } catch {
-                suspend();
+                suspend("invalid-event");
                 systemMessage = unavailable;
             } finally {
                 busy = false;
@@ -129,7 +134,7 @@ export async function startCodexBridge(options: SessionOptions) {
         await rmdir(directory).catch(() => {});
         throw Error("Could not open private hook session");
     }
-    server.on("error", suspend);
+    server.on("error", () => suspend("transport"));
     let closing: Promise<void> | undefined;
     function close(): Promise<void> {
         if (!closing) {
@@ -145,5 +150,5 @@ export async function startCodexBridge(options: SessionOptions) {
     const command = [process.execPath, hook, path].map(quote).join(" ");
     const hooks = Object.fromEntries(eventNames.map(name =>
         [name, [{ hooks: [{ type: "command", command }] }]]));
-    return { hooks, close };
+    return { hooks, close, get suspension() { return suspension; } };
 }

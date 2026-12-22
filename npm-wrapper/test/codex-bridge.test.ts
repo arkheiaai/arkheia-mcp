@@ -48,6 +48,7 @@ test("separate hook processes share a private session and report the originating
     assert.doesNotMatch(result.systemMessage!, /private/);
     assert.deepEqual(await send("Stop", turn), {});
     assert.equal(reports.length, 1);
+    assert.equal(bridge.suspension, undefined);
     assert.equal(sent, 1);
     active.abort();
     assert.match((await send("Stop", turn)).systemMessage!, /could not assess/);
@@ -62,6 +63,7 @@ test("broken or unapproved sessions never score", async t => {
     const command = bridge.hooks.SessionStart[0].hooks[0].command;
     assert.match((await invoke(command, { hook_event_name: "SessionStart", session_id: "s", source: "startup", model: "alias" })).systemMessage!, /could not assess/);
     assert.match((await invoke(command, {})).systemMessage!, /could not assess/);
+    assert.equal(bridge.suspension, "identity");
     active.abort();
     await assert.rejects(startCodexBridge(options));
 });

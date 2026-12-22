@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Score, Scorer } from "./codex-checks.js";
+import type { Score } from "./codex-checks.js";
 import type { Counts } from "./codex-measure.js";
 import { HOSTED_API_URL } from "./egress.js";
 
@@ -54,9 +54,10 @@ async function readScore(response: Response, requestId: string): Promise<Score> 
 }
 
 /** Only the session owner can supply an active consent. Recheck after every await. */
-export function hostedScorer(key: string, version: string, active: AbortSignal): Scorer {
-    return async counts => {
+export function hostedScorer(key: string, version: string, active: AbortSignal) {
+    return async (counts: Counts, deadline?: AbortSignal): Promise<Score> => {
         if (active.aborted || !key) return { status: "unavailable", reason: "disabled" };
+        if (deadline?.aborted) return { status: "unavailable", reason: "timeout" };
         if (!validCounts(counts) || !/^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$/.test(version)) return invalid;
         const requestId = randomUUID();
         // Construct an allowlisted body. Never spread a caller's object into it.
@@ -73,14 +74,14 @@ export function hostedScorer(key: string, version: string, active: AbortSignal):
             const response = await fetch(endpoint, {
                 method: "POST", redirect: "error", credentials: "omit", cache: "no-store",
                 headers: { "Content-Type": "application/json", "Accept-Encoding": "identity", "X-Arkheia-Key": key },
-                body, signal: AbortSignal.any([active, timeout]),
+                body, signal: AbortSignal.any(deadline ? [active, timeout, deadline] : [active, timeout]),
             });
             result = await readScore(response, requestId);
         } catch {
             result = { status: "unavailable", reason: "offline" };
         }
         if (active.aborted) return { status: "unavailable", reason: "disabled" };
-        if (timeout.aborted) return { status: "unavailable", reason: "timeout" };
+        if (timeout.aborted || deadline?.aborted) return { status: "unavailable", reason: "timeout" };
         return result;
     };
 }

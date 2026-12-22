@@ -65,3 +65,24 @@ test("no unavailable or revoked request produces a verdict", async () => {
     };
     assert.deepEqual(await send(counts), { status: "unavailable", reason: "disabled" });
 });
+
+test("a Stop deadline cuts off the current and remaining requests without disabling the next turn", async () => {
+    const send = hostedScorer("example-key", "1.4.0", new AbortController().signal);
+    const deadline = new AbortController();
+    let calls = 0;
+    let cancelled = false;
+    globalThis.fetch = async (_, options) => {
+        if (++calls === 1) {
+            deadline.abort();
+            cancelled = options?.signal?.aborted === true;
+        }
+        return Response.json(reply(JSON.parse(String(options?.body)).request_id));
+    };
+    const timeout = { status: "unavailable", reason: "timeout" };
+    assert.deepEqual(await send(counts, deadline.signal), timeout);
+    assert.ok(cancelled);
+    assert.deepEqual(await send(counts, deadline.signal), timeout);
+    assert.equal(calls, 1);
+    assert.equal((await send(counts, new AbortController().signal)).status, "alert");
+    assert.equal(calls, 2);
+});
