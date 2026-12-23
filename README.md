@@ -164,7 +164,7 @@ DeepSeek V4.1 Flash (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) is checked for codi
 If you run DeepSeek V4.1 Flash yourself (on your own machine, your own cloud, or another provider), Arkheia can check its replies. You name the address once; it is saved in `~/.arkheia/config.json` on your machine only.
 
 ```
-npx @arkheia/mcp-server endpoint set \
+npx @arkheia/mcp-server@latest endpoint set \
   --model deepseek-ai/DeepSeek-V4.1-Flash-1214 \
   --base-url https://your-server.example.com/v1 \
   --server-model NAME_YOUR_SERVER_USES \
@@ -186,9 +186,9 @@ Arkheia works best when your agent treats a warning like a colleague would: noti
 3. **Optional: add the same protocol to your agent's instructions file.** Nothing is changed unless you ask:
 
 ```
-npx @arkheia/mcp-server setup-agent --print      # show the text, change nothing
-npx @arkheia/mcp-server setup-agent               # show it, ask y/N, then add it
-npx @arkheia/mcp-server setup-agent --file GEMINI.md --yes
+npx @arkheia/mcp-server@latest setup-agent --print      # show the text, change nothing
+npx @arkheia/mcp-server@latest setup-agent               # show it, ask y/N, then add it
+npx @arkheia/mcp-server@latest setup-agent --file GEMINI.md --yes
 ```
 
 It edits one file (`CLAUDE.md` if present, otherwise `AGENTS.md`; `GEMINI.md` with `--file`), only between `<!-- arkheia:begin -->` and `<!-- arkheia:end -->`, keeps a `.bak`, and running it again replaces the block rather than adding another. Installing the package still changes nothing. Arkheia is in early development and accuracy is still improving.

@@ -55,6 +55,37 @@ Config lands in: `~/.codex/config.toml` under `[mcp_servers.arkheia.env]`
 
 Note: `codex login --api-key` is deprecated. Use `printenv OPENAI_API_KEY | codex login --with-api-key` instead.
 
+### Codex CLI checks
+
+GPT-6.3 Astra and GPT-6.2 Sol in the Codex CLI. Early development. Accuracy is still improving.
+
+On a Mac with Apple silicon, set `ARKHEIA_API_KEY` and run
+`npx @arkheia/mcp-server@latest codex on`.
+The first executable `codex` on `PATH` must be the `@openai/codex` npm launcher
+in an absolute directory. If a wrapper comes first, setup names it and stops.
+Arkheia verifies the native Apple silicon build (0.178.0 or 0.180.0) before
+asking for consent. If verification fails, checks stay off. You can still run
+`status` and `off`.
+
+Read the notice and type `y` or `yes` at the final `(y/n)` prompt to opt in.
+Arkheia starts Codex in the same terminal and verifies startup on your first
+turn. If checks stop, Arkheia closes the Codex process it started.
+
+Use `npx @arkheia/mcp-server@latest codex status` to check the connection.
+If checks are suspended, end the CLI session, run
+`npx @arkheia/mcp-server@latest codex on` again and start a fresh session.
+Starting another session under the suspended owner closes that owner
+and leaves checks off locally. Consent stays in place.
+Ending the session normally removes the local hooks. To remove them and
+revoke consent, run `npx @arkheia/mcp-server@latest codex off` with the same key.
+If removal is unverified, back up the indicated `hooks.json` and review it
+manually. The client leaves the file untouched if it cannot safely rewrite
+the settings. This includes duplicate keys, changes in key order and even
+formatting changes such as `30.0` becoming `30`. This check protects
+numbers that would otherwise lose precision.
+Edited commands and paths from a moved installation are preserved.
+Remove only the Arkheia hooks you recognize. Check the revocation result separately.
+
 ### Gemini
 
 ```bash
@@ -126,7 +157,7 @@ This is early development and accuracy is still improving. A reply that could no
 If you run DeepSeek V4.1 Flash yourself (on your own machine, your own cloud, or another provider), Arkheia can check its replies. You name the address once; it is saved in `~/.arkheia/config.json` on your machine only.
 
 ```
-npx @arkheia/mcp-server endpoint set \
+npx @arkheia/mcp-server@latest endpoint set \
   --model deepseek-ai/DeepSeek-V4.1-Flash-1214 \
   --base-url https://your-server.example.com/v1 \
   --server-model NAME_YOUR_SERVER_USES \
@@ -148,9 +179,9 @@ Arkheia works best when your agent treats a warning like a colleague would: noti
 3. **Optional: add the same protocol to your agent's instructions file.** Nothing is changed unless you ask:
 
 ```
-npx @arkheia/mcp-server setup-agent --print      # show the text, change nothing
-npx @arkheia/mcp-server setup-agent               # show it, ask y/N, then add it
-npx @arkheia/mcp-server setup-agent --file GEMINI.md --yes
+npx @arkheia/mcp-server@latest setup-agent --print      # show the text, change nothing
+npx @arkheia/mcp-server@latest setup-agent               # show it, ask y/N, then add it
+npx @arkheia/mcp-server@latest setup-agent --file GEMINI.md --yes
 ```
 
 It edits one file (`CLAUDE.md` if present, otherwise `AGENTS.md`; `GEMINI.md` with `--file`), only between `<!-- arkheia:begin -->` and `<!-- arkheia:end -->`, keeps a `.bak`, and running it again replaces the block rather than adding another. Installing the package still changes nothing. Arkheia is in early development and accuracy is still improving.
